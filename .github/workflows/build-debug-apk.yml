@@ -94,12 +94,7 @@ jobs:
         run: |
           if [ -n "$RELEASE_KEYSTORE_B64" ]; then
             echo "$RELEASE_KEYSTORE_B64" | base64 -d > release-keystore
-            cat > keystore.properties <<EOF
-            storeFile=$PWD/release-keystore
-            storePassword=$RELEASE_STORE_PASSWORD
-            keyAlias=$RELEASE_KEY_ALIAS
-            keyPassword=$RELEASE_KEY_PASSWORD
-            EOF
+            printf 'storeFile=%s/release-keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$PWD" "$RELEASE_STORE_PASSWORD" "$RELEASE_KEY_ALIAS" "$RELEASE_KEY_PASSWORD" > keystore.properties
             echo "Release keystore configured."
           fi
 
