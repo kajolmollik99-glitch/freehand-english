@@ -344,14 +344,16 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
 
         // Android 14 requires the mediaProjection FGS type to be live before
         // getMediaProjection(); do this first, before anything else can fail.
+        // Only request the mediaProjection type when we actually hold a screen
+        // recording consent; otherwise Android 14+ throws SecurityException
+        // (FOLLOWUP: FGS mediaProjection requires an active projection grant),
+        // which silently killed the service on the accessibility/Shizuku path.
+        val hasCapture = data != null && resultCode == Activity.RESULT_OK
         createChannel()
         val notif = buildNotification("Connecting…")
-        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            } else {
-                0
-            }
+        val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val types = (if (hasCapture) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0) or
+            (if (micGranted) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
         try {
             startForeground(NOTIF_ID, notif, types)
         } catch (t: Throwable) {
@@ -360,7 +362,6 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
             return
         }
 
-        val hasCapture = data != null && resultCode == Activity.RESULT_OK
         useShizukuCapture = false
         useAccessibilityCapture = false
         if (!hasCapture) {
