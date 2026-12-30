@@ -1,7 +1,6 @@
 name: Build Freehand debug APK
 
 on:
-  push:
   workflow_dispatch:
 
 jobs:
