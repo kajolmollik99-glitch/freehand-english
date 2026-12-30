@@ -1245,6 +1245,11 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
         AgentBus.log(if (ready) "Accessibility service connected" else "Accessibility service disconnected")
     }
 
+    override fun onAccessibilityEventVerified(eventType: Int, pkg: String?, eventTime: Long) {
+        // Fire-and-forget verification callback: the planner reads the result
+        // via awaitAccessibilityEvent(); this just keeps the listener contract.
+    }
+
     override fun onGestureState(active: Boolean) {
         // While the agent taps/swipes, let touches pass through the overlay chip
         // so it cannot steal the tap (or turn continuous mode off by accident).
