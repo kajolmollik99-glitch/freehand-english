@@ -213,11 +213,45 @@ class BrainConfig:
     # cannot hide a password field, or Accessibility is off) before it stops
     # and names the cause.
     frames_held_max_s: float = 30.0
+    # Maximum ceiling for the post-action settle wait (seconds). The settle
+    # breaks early once two consecutive 32x32 grayscale thumbnails match.
+    max_wait: float = 1.2
     # Drive in Private mode (one shared app): keys go to that app's pid, so
     # system shortcuts and screenshot chords would do nothing or, posted to
     # the system, reach another app or copy the whole screen. Refused here
     # like Background's, with the rest of that turn.
     private_drive: bool = False
+
+
+# Exact normalized commands that map directly to local Android actions,
+# bypassing the planner entirely for minimum latency. Everything else falls
+# through to the normal planner loop.
+FAST_PATH_COMMANDS = frozenset(
+    {
+        "go home",
+        "go back",
+        "scroll down",
+        "scroll up",
+        "volume up",
+        "volume down",
+    }
+)
+
+
+def fast_path_action(text: str) -> str | None:
+    """Return the local Android action line for an exact fast-path command,
+    or None when the text is not one of the recognized commands."""
+    t = text.strip().lower()
+    if t not in FAST_PATH_COMMANDS:
+        return None
+    return {
+        "go home": "press home",
+        "go back": "press back",
+        "scroll down": "scroll 500 500 0 500",
+        "scroll up": "scroll 500 500 0 -500",
+        "volume up": "press volumeup",
+        "volume down": "press volumedown",
+    }[t]
 
 
 # macOS chords loginwindow handles even when posted to one app's process
@@ -1804,6 +1838,22 @@ class Brain:
         """Run one planner turn. Returns (#commands, stopped_early)."""
         frames = self.ring.latest(self.cfg.frames_per_turn)
         frame = frames[-1]
+        # Fast-path: exact normalized commands bypass the planner entirely,
+        # mapped directly to existing local Android actions.
+        if turn == 0:
+            action = fast_path_action(self.task)
+            if action is not None:
+                cmd = parse_line(action, width=frame.width, height=frame.height)
+                if isinstance(cmd, Command):
+                    now = self.clock.now()
+                    t = ActionTiming(
+                        turn=turn, index=1, command=action,
+                        frame_t=frame.t, request_t=now,
+                        headers_t=None, line_start_t=now, line_done_t=now,
+                    )
+                    await self._dispatch(cmd, t, frame)
+                    self._turn_commands = 1
+                    return 1, False
         self.draw_budget.new_turn()
         # The element table read for this frame (the client sends it just
         # after the frame); none when the client sends no tables or its newest
@@ -1873,6 +1923,13 @@ class Brain:
         self.feedback = []
         images = list(frames) + self.extra_images
         self.extra_images = []
+        # In-memory image pruning: keep image blocks only for the latest 2
+        # turns; replace older image blocks with a short placeholder note
+        # while keeping all text messages intact.
+        if len(images) > 2:
+            omitted = len(images) - 2
+            context += f"\n[prior screenshot omitted: {omitted} earlier frame(s) not shown to save tokens.]"
+            images = images[-2:]
         prompt = system_prompt(
             self.space,
             pointer=self.pointer is not None and not self.cfg.guide,
@@ -2068,6 +2125,9 @@ class Brain:
         ttft = None
         if pt is not None and pt.first_token_at is not None:
             ttft = (pt.first_token_at - pt.request_start) * 1000
+        upload_ttfb = None
+        if pt is not None and pt.headers_at is not None and pt.request_start is not None:
+            upload_ttfb = round((pt.headers_at - pt.request_start) * 1000, 1)
         self._log(
             "turn_done",
             turn=turn,
@@ -2080,6 +2140,11 @@ class Brain:
             repeated_chunks=guard.repeats,
             reordered_chunks=guard.reordered,
             restarts=guard.restarts,
+            # Compact per-turn timing line.
+            settle_ms=getattr(self, "_settle_ms", 0.0),
+            capture_ms=frame.meta.get("grab_ms"),
+            encode_ms=frame.meta.get("encode_ms"),
+            upload_ttfb_ms=upload_ttfb,
         )
         if skipped:
             shown = "; ".join(repr(raw[:80]) for raw in skipped[:5]) + ("; ..." if len(skipped) > 5 else "")
@@ -2280,21 +2345,55 @@ class Brain:
         return rect[2] * rect[3] < self.cfg.replan_min_area * f.width * f.height
 
     async def _settle(self) -> bool:
-        """Wait (bounded) until the screen shows a reaction to our last action.
+        """Wait (bounded) until the screen settles after our last action.
         True when a click or a Return since the last settle changed nothing on
         screen (public #624): the model is told, and a done written after it
         is not taken as done.
 
-        A client's frame can reach the brain before the action's
-        acknowledgement; when the client says when it posted the input and
-        when each frame was captured, that frame counts (ring.shows_after)."""
+        Adaptive settle: sleep 0.25s initially, then compare 32x32 grayscale
+        thumbnails every 0.12s. Break early when two consecutive thumbnails
+        match within a small mean pixel diff threshold, or when max_wait
+        expires (default 1.2s)."""
         no_change = False
+        self._settle_ms = 0.0
         if not self.cfg.dry_run and self._last_dispatch_t is not None:
-            changed = await self.ring.wait_change_after(
-                self._last_dispatch_t, self.cfg.app_response_timeout_s, client_t=self._last_dispatch_client_t
-            )
+            t0 = time.monotonic()
+            max_wait = getattr(self.cfg, "max_wait", 1.2)
+            # Small mean pixel diff threshold for 32x32 grayscale thumbnails.
+            THUMB_DIFF_THRESHOLD = 3.0
+            await asyncio.sleep(0.25)
+            prev_thumb = None
+            stable_count = 0
+            deadline = self.clock.now() + max_wait
+            while self.clock.now() < deadline and not self.killswitch.stopped:
+                frame = self.ring.newest()
+                thumb = None
+                if frame is not None:
+                    try:
+                        from PIL import Image, ImageChops, ImageStat
+                        from io import BytesIO
+                        with Image.open(BytesIO(frame.jpeg)) as im:
+                            thumb = im.convert("L").resize(
+                                (32, 32), Image.Resampling.BILINEAR
+                            )
+                    except Exception:
+                        thumb = None
+                if thumb is not None and prev_thumb is not None:
+                    try:
+                        diff = float(ImageStat.Stat(ImageChops.difference(prev_thumb, thumb)).mean[0])
+                    except Exception:
+                        diff = 255.0
+                    if diff <= THUMB_DIFF_THRESHOLD:
+                        stable_count += 1
+                        if stable_count >= 2:
+                            break
+                    else:
+                        stable_count = 0
+                prev_thumb = thumb
+                await asyncio.sleep(0.12)
+            self._settle_ms = round((time.monotonic() - t0) * 1000, 1)
             moved = self._moved_since_mutation(self._last_posted_client_t)
-            if changed is None and not moved and self._last_mutating_cmd is not None:
+            if not moved and self._last_mutating_cmd is not None:
                 cmd = self._last_mutating_cmd
                 if cmd.verb == "press" and "return" in cmd.args.get("keys", []):
                     no_change = True

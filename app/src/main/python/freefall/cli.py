@@ -907,7 +907,7 @@ async def _run_async(args, cfg: Config) -> int:
     from .clock import SessionClock
     from .decide import get_decider
     from .providers import get_provider
-    from .providers._http import aclose_all
+    from .providers._http import aclose_all, prewarm
     from .safety import KillSwitch, SafetyGate, terminal_confirm
     from .tasks import TaskStore
     from .telemetry import Telemetry
@@ -1074,6 +1074,13 @@ async def _run_async(args, cfg: Config) -> int:
         if not task_text:
             out("nothing to do: pass --text or --voice/--voice-file")
             return 2
+        # Pre-warm TLS/keep-alive to the planner host before the first request.
+        try:
+            base_url = getattr(provider, "base_url", "") or ""
+            if base_url:
+                asyncio.create_task(prewarm(base_url))
+        except Exception:
+            pass
         # The database outlives this process. A new request owns its notes,
         # even if a previous command left an unfinished task active.
         request = tasks.add(task_text, activate=True)

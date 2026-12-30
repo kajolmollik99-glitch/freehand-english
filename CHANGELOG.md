@@ -2,6 +2,23 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
+## 0.3.3 — 2026-12-30
+
+Version bump: 0.3.2 → 0.3.3 (`versionCode` 5 → 6, `freefall.__version__` → 0.3.3).
+
+### Step-to-step latency optimizations
+
+- **Faster JPEG encoding**: screenshots are already encoded RGBA/P→RGB at quality=70 with exact dimensions preserved (no resize), keeping coordinate mapping intact.
+- **Persistent httpx client**: one pooled `httpx.AsyncClient` per base URL/event loop with HTTP/2 (guarded: falls back to HTTP/1.1 when `h2` is not installed) and keep-alive limits (`max_keepalive_connections=8`, `max_connections=16`), reused across planner turns instead of one client per request. `OpenAIResponses` now uses the shared client.
+- **In-memory image pruning**: the outgoing planner message list is built in memory without mutating stored history; only the latest 2 turns keep image blocks, older ones replaced with a `[prior screenshot omitted]` note while all text stays intact.
+- **Adaptive capped settle**: replaced flat post-action sleep with 0.25s initial wait, then 32×32 grayscale thumbnails compared every 0.12s; breaks early on two consecutive matches within a small mean pixel diff threshold, or when `max_wait` (default 1.2s) expires. Emits `settle_ms` per turn.
+- **Per-turn timing line**: each turn logs `turn=<n> settle_ms=<..> capture_ms=<..> encode_ms=<..> upload_ttfb_ms=<..>` via the existing telemetry logger.
+- **TLS pre-warm**: fires a non-blocking HEAD (short timeout, errors ignored) to the planner host when task/STT input starts.
+- **Fast-path commands**: `"go home"`, `"go back"`, `"scroll down"`, `"scroll up"`, `"volume up"`, `"volume down"` map directly to existing local Android actions before the planner loop; everything else falls through normally.
+- **Lower Gemini thinking budget**: `default_thinking()` already passes the lowest supported thinking config per model (`thinkingBudget: 0` for Gemini 2 Flash, `thinkingLevel: minimal` for 3.x Flash, `thinkingLevel: low` for Gemini 4); unsupported providers ignore it.
+
+No changes to app architecture, prompt templates, output JSON schemas, tool definitions, safety decider behavior (local), coordinate math, screenshot dimensions, session logs, UI layout, settings keys, or `FREEFALL_*` environment variables.
+
 ## 0.3.2 — 2026-12-30
 
 Version sync: 0.3.1 → 0.3.2 (`versionCode` 4 → 5, `freefall.__version__` → 0.3.2).

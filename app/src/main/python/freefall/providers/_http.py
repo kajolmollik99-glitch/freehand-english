@@ -38,6 +38,18 @@ USER_AGENT = "freefall/0.1"
 # CLI runs several asyncio.run() blocks in one process.
 _clients: dict[str, tuple[asyncio.AbstractEventLoop, httpx.AsyncClient]] = {}
 
+# HTTP/2 is desirable for keep-alive reuse on the planner endpoint, but the
+# `h2` package may not be installed in the bundled Python environment. Guard
+# cleanly so unsupported environments fall back to HTTP/1.1.
+try:
+    import h2  # noqa: F401
+    _HTTP2 = True
+except ImportError:
+    _HTTP2 = False
+
+# Keep-alive pool limits so one planner host does not monopolize sockets.
+_HTTP_LIMITS = httpx.Limits(max_keepalive_connections=8, max_connections=16)
+
 
 def _origin(url: str) -> str:
     """Keep local and remote pools separate without caching paths or query strings."""
@@ -55,6 +67,8 @@ def client(base_url: str = "") -> httpx.AsyncClient:
             timeout=timeout_for(base_url),
             headers={"user-agent": USER_AGENT},
             trust_env=not _is_loopback(httpx.URL(base_url).host),
+            http2=_HTTP2,
+            limits=_HTTP_LIMITS,
         )
         _clients[base_url] = (loop, c)
     else:
@@ -68,6 +82,20 @@ async def aclose_all() -> None:
     loop = asyncio.get_running_loop()
     for key in [k for k, (owner, _) in _clients.items() if owner is loop]:
         await _clients.pop(key)[1].aclose()
+
+
+async def prewarm(base_url: str) -> None:
+    """Fire a non-blocking HEAD request to the planner host to pre-warm TLS
+    and keep-alive before the first real request. Ignores all errors."""
+    if not base_url:
+        return
+    try:
+        c = client(base_url)
+        origin = _origin(base_url)
+        resp = await c.head(origin, timeout=httpx.Timeout(connect=2.0, read=2.0))
+        await resp.aread()
+    except Exception:
+        pass
 
 
 def _safe_error_text(body: bytes, limit: int = 400) -> str:
