@@ -2,9 +2,18 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
-## 0.3.3 — 2026-12-30
+## 0.3.4 — 2026-12-31
 
-Version bump: 0.3.2 → 0.3.3 (`versionCode` 5 → 6, `freefall.__version__` → 0.3.3).
+Version bump: 0.3.3 → 0.3.4 (`versionCode` 6 → 7, `freefall.__version__` → 0.3.4).
+
+### Android event-driven verification & composite element precondition
+
+- **Event-driven post-action verification**: `FreefallAccessibilityService` now arms a one-shot `awaitAccessibilityEvent()` waiter *before* dispatching input, listening for `TYPE_WINDOW_STATE_CHANGED`, `TYPE_WINDOW_CONTENT_CHANGED`, `TYPE_WINDOWS_CHANGED`, and `TYPE_VIEW_FOCUSED`. Verification exits early when the screen reacts instead of waiting the full fixed settle timeout. `FreefallService` implements the new `onAccessibilityEventVerified()` listener callback.
+- **Composite element precondition**: before every `#N` element press/focus/type dispatch, `Executor` verifies the live UI still matches the cached element (package name + bounds IoU ≥ 0.7). A dialog, keyboard, toast, or animation shifting the hierarchy mid-turn now aborts as `stale_target: element drifted` instead of clicking a moved or wrong target.
+
+No changes to app architecture, prompt templates, output JSON schemas, tool definitions, safety decider behavior (local), coordinate math, screenshot dimensions, session logs, UI layout, settings keys, or `FREEFALL_*` environment variables.
+
+## 0.3.3 — 2026-12-30
 
 ### Step-to-step latency optimizations
 
