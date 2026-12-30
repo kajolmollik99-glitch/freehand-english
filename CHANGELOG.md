@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to this Android port. Dates are in UTC.
+
+## Unreleased — `feat/multi-step-android-agent`
+
+### Multi-step agent reliability
+
+- **Cross-turn step history**: the planner now receives a compact `Recent steps:`
+  list (step number, action, result/error, foreground package/activity) so
+  multi-step flows such as "open WhatsApp, search a contact, type and send"
+  keep context between turns. Typed text is redacted; history is capped at
+  40 steps stored and 12 shown in the prompt.
+- **Foreground/UI settling**: after each action the session polls the
+  foreground window/activity (up to ~2.5s) before the next observation, avoiding
+  actions on a stale screen.
+- **Repeat-action detection**: repeating the same action with no UI change now
+  injects an explicit English retry hint (try a different node, scroll, press
+  Back, or ask the user).
+- **English Android planner prompt**: rewritten with an explicit multi-step
+  procedure (launch app → open search → type query → verify exact contact/item →
+  focus input → enter draft → verify draft). Remaining non-pattern user-facing
+  messages were translated to English.
+- **Consistent turn limits**: a non-zero Android `Max turns per task`
+  (`FREEFALL_MAX_TURNS`, `--max-turns`) now applies to every task mode, not
+  only Drive (defaults remain Drive 10 / others 6).
+- **Ambiguous `open` hint**: opening an app name that matches multiple packages
+  now returns an explicit hint instead of guessing.
+- **Safety unchanged**: the local decider still pauses for confirmation before
+  irreversible actions (send message/email, call, delete, pay) and when
+  multiple contacts match.
+
+### Non-cast observation helpers (implemented, pending wiring)
+
+- Added `freefall/ui_dump.py`: compacts a Shizuku UI dump into indexed
+  interactive elements (class, text, content-desc, resource-id,
+  clickable/editable/scrollable, center), drops empty containers and caps node
+  count; resolves human app names to packages; escapes `input text` arguments
+  and detects when clipboard+paste is needed.
+- Added Kotlin `PrivilegedShell.compactDumpUi()` and `clickable`/`scrollable`
+  fields on `UiNode`.
+- Note: these helpers are unit-tested but not yet called from the live
+  observation/execution path.
+
+### Tests
+
+- Added a pytest suite (22 tests) covering UI dump compaction, app-name
+  resolution, text escaping, turn-limit propagation, repeat-action detection,
+  and `SessionBrain` step history.
+
+### Build & CI
+
+- Added `.github/workflows/build-debug-apk.yml`: builds the debug APK on pushes
+  to `feat/multi-step-android-agent` and `workflow_dispatch`; runs Python syntax
+  checks + pytest first, then `./gradlew :app:assembleDebug --stacktrace`; uploads
+  `app/build/outputs/apk/debug/*.apk` as `freehand-english-debug-apk`.
+- Workflow uses Temurin JDK 21, Python 3.13, Android SDK platform 34,
+  build-tools 34.0.0, NDK 27.2.12479018, and Gradle caching.
+- Overrides the macOS `org.gradle.java.home` path pinned in `gradle.properties`
+  on Linux runners.
+- Note: the pre-existing `build-freehand.yml` still runs on every push as well.
