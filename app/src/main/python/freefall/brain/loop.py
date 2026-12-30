@@ -524,6 +524,12 @@ class Brain:
         # right after an action: a video, a ticker, an animated ad.
         self._changing_areas: list[list[int]] = []
         self._repeat_blocked: list[str] = []  # display lines for the stuck result
+        # Compact step history across turns: step number, chosen action,
+        # execution result or error, and the foreground package/activity the
+        # client last reported (Android: frontmost app/bundle + focus). Kept
+        # short so it fits in the planner context.
+        self._step_history: list[dict] = []
+        self._step_n = 0
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -875,6 +881,50 @@ class Brain:
         """The element with keyboard focus as the client last reported it
         (client.state `ax_focus`), as an element dict; None here."""
         return None
+
+    def _frontmost(self) -> tuple[str | None, str | None, str | None]:
+        """(foreground app name, package, focus title) the client last
+        reported, or Nones when unknown. Session clients (Android) override
+        this to read client.state."""
+        return None, None, None
+
+    def _step_action(self, cmd: Command) -> str:
+        """One-line action for the step history; typed text is redacted so
+        secrets never reach the planner context or run logs."""
+        if cmd.verb in ("type", "el_type"):
+            target = f"#{cmd.args.get('element')}" if cmd.verb == "el_type" else "<field>"
+            return f'{cmd.verb} {target} "<redacted>"'
+        return cmd.as_written
+
+    def _record_step(self, cmd: Command, res: ExecResult) -> None:
+        """Append one compact step to the cross-turn history: step number,
+        action, result/error, foreground package/activity."""
+        app, pkg, focus = self._frontmost()
+        self._step_n += 1
+        self._step_history.append(
+            {
+                "step": self._step_n,
+                "action": self._step_action(cmd),
+                "result": "ok" if res.error is None else f"error: {res.error}",
+                "app": app or "",
+                "pkg": pkg or "",
+                "focus": focus or "",
+            }
+        )
+        if len(self._step_history) > 40:
+            self._step_history = self._step_history[-40:]
+
+    def step_history(self) -> list[str]:
+        """Compact plain-text step lines for the planner context."""
+        out: list[str] = []
+        for s in self._step_history[-12:]:
+            parts = [f"{s['step']}. {s['action']} -> {s['result']}"]
+            if s["app"] or s["pkg"]:
+                parts.append(f"({s['app'] or s['pkg']})")
+            if s["focus"]:
+                parts.append(f"focus={s['focus']}")
+            out.append(" ".join(parts))
+        return out
 
     def _note_focus_moved(self) -> None:
         """A line that may have moved keyboard focus just ran: older focus
@@ -1499,6 +1549,16 @@ class Brain:
             status += ", would ask user" if self.cfg.dry_run else ""
         self.confirmed.append(f"{cmd.as_written} ({status})")
         self._report(cmd, res.events, verdict, timing)
+        if (
+            cmd.verb in MUTATING
+            and not self.cfg.dry_run
+            and timing.extra.get("verdict") != "deny"  # denied lines never ran
+        ):
+            self._record_step(cmd, res)
+            # Let the foreground window/UI settle before the next observation
+            # is collected (Android: poll the foreground package/activity up
+            # to ~2.5 s, returning early once it stops changing).
+            await self._settle_foreground()
         if cmd.verb == "note" and res.error is None:
             self.tasks.note_for(note_task_id, cmd.args["text"])
         if cmd.verb == "open" and res.error is None:
@@ -1797,6 +1857,7 @@ class Brain:
             transcript=self.transcript,
             cursor_px=cursor_px,
             hints=self.hints,
+            steps=self.step_history(),
             dry_run=self.cfg.dry_run,
             space=self.space,
             elements=table.lines(self.space) if table else None,
@@ -2082,8 +2143,8 @@ class Brain:
         if self._repeat_streak == 1:
             self.feedback.append(
                 "You wrote exactly the same actions as last turn: " + "; ".join(acts) + ". They did not finish "
-                "the task. Do something different, or say what is blocking you. The same actions again will be "
-                "skipped."
+                "the task. Do something different: pick a different node, scroll the screen, press back, or ask "
+                "the user with say. The same actions again will be skipped."
             )
         if resolve_platform(self.cfg.platform) == "android":
             is_click = len(acts) == 1 and (
@@ -2099,7 +2160,7 @@ class Brain:
             if moved and same_click:
                 if self._same_click_streak >= 4:
                     result.status = "stuck"
-                    result.error = "同一位置连续点击多轮但屏幕仍在变化（如相机预览），已停止"
+                    result.error = "tapped the same spot several turns in a row while the screen keeps changing on its own (for example a camera preview); stopped"
                     return True
                 if self._same_click_streak == 2:
                     self.feedback.append(
@@ -2114,7 +2175,7 @@ class Brain:
                 self._no_change_turns += 1
                 if self._no_change_turns >= 5:
                     result.status = "stuck"
-                    result.error = "连续 5 轮操作都没有让屏幕发生变化，已停止（避免重复执行相同命令）"
+                    result.error = "five turns in a row changed nothing on screen (to avoid repeating the same commands)"
                     return True
                 if self._no_change_turns == 1:
                     self.feedback.append(
@@ -2250,6 +2311,15 @@ class Brain:
                     )
             self._last_mutating_cmd = None
         return no_change
+
+    async def _settle_foreground(self) -> None:
+        """Wait for the foreground window/UI to settle after an action.
+
+        Clients that report foreground changes (Android) override this to poll
+        the foreground package/activity until it stops changing, up to ~2.5 s,
+        so the next observation starts from a settled window. Default: none.
+        """
+        return None
 
     def _moved_since_mutation(self, client_t: float | None) -> bool:
         """The ring counted a changed frame since the last click or Return.

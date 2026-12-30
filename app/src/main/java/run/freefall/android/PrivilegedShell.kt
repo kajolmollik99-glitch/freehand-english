@@ -162,6 +162,8 @@ object PrivilegedShell {
         val id: String,
         val bounds: IntArray,
         val focused: Boolean,
+        val clickable: Boolean = false,
+        val scrollable: Boolean = false,
     )
 
     private fun attr(node: String, name: String): String {
@@ -188,8 +190,57 @@ object PrivilegedShell {
                     id = attr(raw, "resource-id"),
                     bounds = b,
                     focused = attr(raw, "focused") == "true",
+                    clickable = attr(raw, "clickable") == "true",
+                    scrollable = attr(raw, "scrollable") == "true",
                 ),
             )
+        }
+        return out
+    }
+
+    /**
+     * Compacts the uiautomator hierarchy dump into indexed interactive elements,
+     * for the Shizuku / root observation path without screen casting:
+     * `[id] class | text | content-desc | resource-id | clickable/editable/scrollable | center (x,y)`
+     * Empty layout containers are dropped and output is capped at 120 nodes so a
+     * lightweight planner stays accurate and fast.
+     */
+    fun compactDumpUi(): List<String> {
+        val nodes = dumpUi() ?: return emptyList()
+        val out = ArrayList<String>()
+        var index = 0
+        val limit = 120
+        for (n in nodes) {
+            val c = n.cls.lowercase()
+            val container = c.contains("framelayout") || c.contains("linearlayout") || c.contains("relativelayout") ||
+                c.contains("constraintlayout") || c.contains("viewgroup") || c == "view" || c.contains("layout") ||
+                c.contains("spacerview") || c.contains("guideline") || c.contains("barrier") ||
+                c.contains("percentframe") || c.contains("percentlinear")
+            val hasContent = n.text.isNotBlank() || n.desc.isNotBlank() || n.id.isNotBlank()
+            val interactive = n.clickable || n.focused ||
+                c.contains("button") || c.contains("imagebutton") || c.contains("edittext") ||
+                c.contains("textinput") || c.contains("autocompletetextview") || c.contains("checkbox") ||
+                c.contains("switch") || c.contains("radiobutton") || c.contains("seekbar") ||
+                c.contains("slider") || c.contains("spinner") || c.contains("listview") ||
+                c.contains("recyclerview") || c.contains("scrollview") || c.contains("nestedscrollview") ||
+                c.contains("webview") || c.contains("tabwidget")
+            if (container && !hasContent && !interactive) continue
+            index++
+            if (index > limit) break
+            val flags = ArrayList<String>()
+            if (n.clickable) flags.add("clickable")
+            val editable = c.contains("edittext") || c.contains("textinput") || c.contains("autocompletetextview")
+            if (editable) flags.add("editable")
+            if (n.scrollable || c.contains("scrollview") || c.contains("nestedscrollview") ||
+                c.contains("recyclerview") || c.contains("listview")) flags.add("scrollable")
+            val b = n.bounds
+            val cx = if (b.size == 4) (b[0] + b[2]) / 2 else -1
+            val cy = if (b.size == 4) (b[1] + b[3]) / 2 else -1
+            val text = if (n.text.isNotBlank()) n.text else ""
+            val desc = if (n.desc.isNotBlank() && n.desc != text) n.desc else ""
+            val rid = if (n.id.isNotBlank()) n.id else ""
+            out.add("[${index}] ${if (n.cls.isNotBlank()) n.cls else "unknown"} | ${text} | ${desc} | ${rid} | " +
+                "${if (flags.isNotEmpty()) flags.joinToString("/") else "-"} | center (${cx},${cy})")
         }
         return out
     }

@@ -1,5 +1,6 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
+import asyncio
 import base64
 import math
 import os
@@ -398,6 +399,11 @@ def recoverable(error, mode, platform=None):
         # Android key/edit lines that cannot run on this screen post nothing
         # (e.g. backspace with no focused field); let the planner recover
         # instead of ending the whole task.
+        if "matches more than one app" in error or "matches more than one" in error:
+            return (
+                "several apps match that name. Say which one to open, or use its exact package name "
+                "(for example open \"com.whatsapp\"), or ask the user which one."
+            )
         return (
             "that input command could not run on the current screen (nothing changed). "
             "Look at the screenshot; use press back to leave a page, or click a text field before deleting."
@@ -506,6 +512,40 @@ class SessionBrain(Brain):
         if context:
             el["dialog"] = context
         return el
+
+    def _frontmost(self) -> tuple[str | None, str | None, str | None]:
+        """Foreground app, package and focused-element title from the
+        client's last client.state report (Android foreground tracking)."""
+        s = self.executor.s
+        app = s.state.get("frontmost_app")
+        pkg = s.state.get("frontmost_bundle")
+        focus = s.state.get("ax_focus")
+        title = focus.get("title") if isinstance(focus, dict) else None
+        return (
+            app if isinstance(app, str) else None,
+            pkg if isinstance(pkg, str) else None,
+            title if isinstance(title, str) else None,
+        )
+
+    async def _settle_foreground(self) -> None:
+        """Poll the client's foreground package/activity until it stops
+        changing, up to ~2.5 s, so the next observation starts from a settled
+        window (Android: app switches and dialogs arrive via client.state)."""
+        s = self.executor.s
+        deadline = self.clock.now() + 2.5
+        prev = (s.state.get("frontmost_app"), s.state.get("frontmost_bundle"))
+        stable_since: float | None = None
+        while self.clock.now() < deadline:
+            await asyncio.sleep(0.2)
+            cur = (s.state.get("frontmost_app"), s.state.get("frontmost_bundle"))
+            if cur == prev:
+                if stable_since is None:
+                    stable_since = self.clock.now()
+                elif self.clock.now() - stable_since >= 0.4:
+                    return None
+            else:
+                prev = cur
+                stable_since = None
 
     async def _dispatch(self, cmd, timing, frame, assessment=None, plan=None):
         if cmd.verb == "point" or self.refuses(cmd):
