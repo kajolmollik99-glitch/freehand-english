@@ -675,17 +675,17 @@ class MainActivity : Activity(), AgentBus.Listener {
                     val ok = runCatching {
                         sbm?.requestAddTileService(
                             ComponentName(this@MainActivity, FreehandTileService::class.java),
-                            \"Freehand Voice\",
+                            "Freehand Voice",
                             android.graphics.drawable.Icon.createWithResource(this@MainActivity, R.drawable.ic_stat),
                             mainExecutor,
                         ) {}
                         true
                     }.getOrDefault(false)
                     if (!ok) runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast(\"Confirm adding \"Freehand Voice\" in quick settings\")
+                    toast("Confirm adding \"Freehand Voice\" in quick settings")
                 } else {
                     runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast(\"Manually add the \"Freehand Voice\" tile\")
+                    toast("Manually add the \"Freehand Voice\" tile")
                 }
             })
             addView(permRow(
