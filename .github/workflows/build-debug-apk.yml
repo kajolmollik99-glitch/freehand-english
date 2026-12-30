@@ -30,6 +30,11 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
+          # The action default is 'tools platform-tools', but the legacy
+          # 'tools' package no longer exists in the SDK repository, which
+          # makes sdkmanager fail. Install only platform-tools here; the
+          # next step installs platform/build-tools/NDK explicitly.
+          packages: platform-tools
 
       # The repo's existing build-freehand.yml uses this manual sdkmanager
       # path because it reliably installs cmdline-tools + platform components
