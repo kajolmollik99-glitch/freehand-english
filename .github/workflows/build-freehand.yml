@@ -21,13 +21,17 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK (cmdline-tools only)
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools: latest
 
       - name: Install Android SDK components
         run: |
           # app/build.gradle.kts pins compileSdk = 34 (targetSdk = 34, minSdk = 29).
           # No explicit ndkVersion / buildToolsVersion, so use the defaults below.
+          # Accept all licenses up front so sdkmanager installs non-interactively.
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
 
       - name: Write local.properties
