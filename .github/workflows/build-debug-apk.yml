@@ -76,7 +76,8 @@ jobs:
       # Python syntax checks and unit tests before the Gradle build.
       - name: Run Python syntax checks and unit tests
         run: |
-          pip install pytest >/dev/null 2>&1
+          # Same Python dependencies the app bundles via Chaquopy.
+          pip install pytest pillow==11.0.0 websockets==15.0.1 httpx==0.29.0
           python3 -m py_compile app/src/main/python/freefall/*.py app/src/main/python/freefall/**/*.py tests/*.py
           python3 -m pytest tests/ -q
 
