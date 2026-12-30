@@ -2,6 +2,15 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
+## 0.3.2 — 2026-12-30
+
+Version sync: 0.3.1 → 0.3.2 (`versionCode` 4 → 5, `freefall.__version__` → 0.3.2).
+
+Aligns the app version with the repository release tag `v0.3.2-en`. From now
+on the app version, git tag, and changelog version stay the same number
+(tag `vX.Y.Z-en` for app version `X.Y.Z`). No functional changes beyond 0.3.1;
+includes all 0.3.1 changes below.
+
 ## 0.3.1 — 2026-12-30
 
 Version bump: 0.3.0 → 0.3.1 (`versionCode` 3 → 4, `freefall.__version__` → 0.3.1).

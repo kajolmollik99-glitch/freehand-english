@@ -2,7 +2,7 @@ name: Build debug APK
 
 on:
   push:
-    branches: ["feat/multi-step-android-agent"]
+    branches: ["main", "feat/multi-step-android-agent"]
   workflow_dispatch:
 
 jobs:
