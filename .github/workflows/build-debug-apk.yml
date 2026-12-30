@@ -85,7 +85,6 @@ jobs:
       # release APK signed with a stable certificate. Keystore and passwords
       # are GitHub secrets, never committed to the repo.
       - name: Configure release keystore (if secrets present)
-        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -106,7 +105,6 @@ jobs:
           ./gradlew :app:assembleDebug --stacktrace -Dorg.gradle.java.home="$JAVA_HOME"
 
       - name: Build release APK (when keystore configured)
-        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
@@ -123,11 +121,10 @@ jobs:
           if-no-files-found: error
 
       - name: Upload release APK artifact
-        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         uses: actions/upload-artifact@v4
         with:
           name: freehand-english-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
