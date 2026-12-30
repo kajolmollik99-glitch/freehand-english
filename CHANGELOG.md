@@ -2,7 +2,14 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
-## Unreleased — `feat/multi-step-android-agent`
+## 0.3.1 — 2026-12-30
+
+Version bump: 0.3.0 → 0.3.1 (`versionCode` 3 → 4, `freefall.__version__` → 0.3.1).
+
+### Versioning policy
+
+Starting with 0.3.1, every future update bumps the patch version by 0.0.1
+(0.3.1 → 0.3.2 → 0.3.3 …) and adds an entry to this changelog.
 
 ### Multi-step agent reliability
 
