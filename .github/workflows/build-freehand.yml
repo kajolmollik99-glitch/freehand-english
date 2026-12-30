@@ -49,6 +49,13 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
+      - name: Link Python 3.13 for Chaquopy
+        run: |
+          PYTHON_BIN=$(ls /opt/hostedtoolcache/Python/3.13*/x64/bin/python3.13 2>/dev/null | head -1)
+          if [ -n "$PYTHON_BIN" ]; then
+            sudo ln -sf "$PYTHON_BIN" /usr/local/bin/python3.13
+          fi
+
       - name: Build debug APK
         run: |
           chmod +x gradlew
