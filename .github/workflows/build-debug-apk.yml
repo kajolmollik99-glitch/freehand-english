@@ -84,7 +84,9 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          # gradle.properties pins a macOS org.gradle.java.home path; override it
+          # with the Linux runner's JDK (same fix as build-freehand.yml).
+          ./gradlew :app:assembleDebug --stacktrace -Dorg.gradle.java.home="$JAVA_HOME"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
