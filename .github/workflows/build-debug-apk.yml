@@ -81,6 +81,28 @@ jobs:
           python3 -m py_compile app/src/main/python/freefall/*.py app/src/main/python/freefall/**/*.py tests/*.py
           python3 -m pytest tests/ -q
 
+      # Decode release keystore secret (if provided) so CI can build a
+      # release APK signed with a stable certificate. Keystore and passwords
+      # are GitHub secrets, never committed to the repo.
+      - name: Configure release keystore (if secrets present)
+        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+            echo "$RELEASE_KEYSTORE_B64" | base64 -d > release-keystore
+            cat > keystore.properties <<EOF
+            storeFile=$PWD/release-keystore
+            storePassword=$RELEASE_STORE_PASSWORD
+            keyAlias=$RELEASE_KEY_ALIAS
+            keyPassword=$RELEASE_KEY_PASSWORD
+            EOF
+            echo "Release keystore configured."
+          fi
+
       - name: Build debug APK
         run: |
           chmod +x gradlew
@@ -88,9 +110,29 @@ jobs:
           # with the Linux runner's JDK (same fix as build-freehand.yml).
           ./gradlew :app:assembleDebug --stacktrace -Dorg.gradle.java.home="$JAVA_HOME"
 
+      - name: Build release APK (when keystore configured)
+        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleRelease --stacktrace -Dorg.gradle.java.home="$JAVA_HOME"
+          fi
+
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: freehand-english-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload release APK artifact
+        if: ${{ secrets.RELEASE_KEYSTORE_B64 != '' }}
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: freehand-english-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
