@@ -52,7 +52,20 @@ class FreefallAccessibilityService : AccessibilityService() {
         fun onStopGesture()
         fun onAccessibilityReadyChanged(ready: Boolean)
         fun onGestureState(active: Boolean) {}
+        /** One-shot event-driven verification: fired when a matching accessibility event
+         * arrives on the live UI, before the planner's fixed settle timeout expires. */
+        fun onAccessibilityEventVerified(eventType: Int, pkg: String?, eventTime: Long)
     }
+
+    /** Pending one-shot event waiter for post-action verification. */
+    private var pendingEventWaiter: PendingEventWaiter? = null
+
+    private data class PendingEventWaiter(
+        val eventTypes: Set<Int>,
+        val latch: java.util.concurrent.CountDownLatch,
+        val result: java.util.concurrent.atomic.AtomicBoolean,
+        val deadlineNs: Long
+    )
 
     companion object {
         @Volatile var instance: FreefallAccessibilityService? = null
@@ -166,6 +179,17 @@ class FreefallAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    /** Event-driven post-action verification: waits up to `timeoutMs` for a matching
+     * AccessibilityEvent on the live UI. Returns true if the event arrived before the
+     * deadline, false on timeout. Call this BEFORE dispatching input so no transitions
+     * are missed, then check the result after the action completes. */
+    fun awaitAccessibilityEvent(eventTypes: Set<Int>, timeoutMs: Long): Boolean {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicBoolean(false)
+        pendingEventWaiter = PendingEventWaiter(eventTypes, latch, result, System.nanoTime() + timeoutMs * 1_000_000L)
+        return latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) && result.get()
+    }
+
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && event.action == KeyEvent.ACTION_DOWN) {
             val l = listener
@@ -179,12 +203,24 @@ class FreefallAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
-        when (e.eventType) {
+        val eventType = e.eventType
+        val pkg = e.packageName?.toString()
+        val eventTime = e.eventTime
+        when (eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             -> publishForeground(e.packageName?.toString())
+        }
+        // Fire one-shot verified callback for any listener.
+        listener?.onAccessibilityEventVerified(eventType, pkg, eventTime)
+        // Resolve a pending one-shot event waiter if the event matches.
+        val waiter = pendingEventWaiter
+        if (waiter != null && waiter.eventTypes.contains(eventType)) {
+            waiter.result.set(true)
+            waiter.latch.countDown()
+            pendingEventWaiter = null
         }
     }
 
@@ -752,6 +788,30 @@ class FreefallAccessibilityService : AccessibilityService() {
 
     private fun rootNode(): AccessibilityNodeInfo? =
         try { runOnMainAndWait { rootInActiveWindow } } catch (_: Throwable) { null }
+
+    /** Composite precondition: verify the element at screen point (x, y) still matches
+     * the cached bounds (IoU >= threshold) and expected package. Returns true if the
+     * live UI matches, false if the target drifted (dialog, keyboard, toast, animation). */
+    fun verifyElementAtPoint(
+        x: Float, y: Float,
+        cachedLeft: Int, cachedTop: Int, cachedRight: Int, cachedBottom: Int,
+        expectedPkg: String?,
+        iouThreshold: Double = 0.7
+    ): Boolean {
+        val livePkg = foregroundPackage()
+        if (expectedPkg != null && livePkg != null && livePkg != expectedPkg) return false
+        val root = rootNode() ?: return false
+        val node = nodeAt(root, x, y) ?: return false
+        val liveRect = Rect()
+        try { node.getBoundsInScreen(liveRect) } catch (_: Throwable) { return false }
+        val inter = Rect(liveRect)
+        if (!inter.intersect(cachedLeft, cachedTop, cachedRight, cachedBottom)) return false
+        val interArea = inter.width().toLong() * inter.height().toLong()
+        val cachedArea = (cachedRight - cachedLeft).toLong() * (cachedBottom - cachedTop).toLong()
+        val liveArea = liveRect.width().toLong() * liveRect.height().toLong()
+        val union = cachedArea + liveArea - interArea
+        return if (union > 0) (interArea.toDouble() / union) >= iouThreshold else false
+    }
 
     /** Smallest visible, non-password node whose screen bounds contain (x, y). */
     private fun nodeAt(root: AccessibilityNodeInfo, x: Float, y: Float): AccessibilityNodeInfo? {

@@ -248,12 +248,26 @@ class Executor(
         val mapping = frames.get(cmd.frameSeq ?: cmd.seq ?: -1) ?: frames.newest()
             ?: return err(cmd, "no_frame_mapping")
         val m = Mapping(mapping.region, table.width, table.height)
+        val s = svc ?: return err(cmd, "no_target_app")
+        // Composite precondition: verify the live UI still matches the cached element
+        // (package + bounds IoU >= 0.7) before dispatching. Aborts as stale_target if
+        // a dialog, keyboard, toast, or animation shifted the hierarchy mid-turn.
         val (gx, gy) = try {
             m.toGlobal((entry.x + entry.w / 2).toLong(), (entry.y + entry.h / 2).toLong())
         } catch (e: IllegalArgumentException) {
             return err(cmd, e.message ?: "bad_command: point outside the frame")
         }
-        val s = svc ?: return err(cmd, "no_target_app")
+        val cachedLeft = m.x(entry.x.toDouble()).toInt()
+        val cachedTop = m.y(entry.y.toDouble()).toInt()
+        val cachedRight = m.x((entry.x + entry.w).toDouble()).toInt()
+        val cachedBottom = m.y((entry.y + entry.h).toDouble()).toInt()
+        if (!s.verifyElementAtPoint(
+                gx.toFloat(), gy.toFloat(),
+                cachedLeft, cachedTop, cachedRight, cachedBottom,
+                table.packageName, 0.7
+            )) {
+            return err(cmd, "stale_target: element drifted")
+        }
         val readback = JSONObject()
             .put("role", entry.role)
             .put("title", entry.title ?: "")
