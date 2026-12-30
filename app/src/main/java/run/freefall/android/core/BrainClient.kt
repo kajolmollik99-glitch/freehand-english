@@ -348,7 +348,7 @@ class BrainClient(
                 closed = true
                 closing = true
                 runCatching { ws?.close(1008, "owner proof mismatch") }
-                listener.onFailure("brain 未通过 owner 校验（不是本应用启动的 brain，或 token 不一致）")
+                listener.onFailure("brain failed owner verification (not started by this app, or token mismatch)")
                 return
             }
             verified = true

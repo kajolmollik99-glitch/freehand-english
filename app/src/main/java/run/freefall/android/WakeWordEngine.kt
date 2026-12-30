@@ -68,7 +68,7 @@ class WakeWordEngine(
                 SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             )
             if (minBuf <= 0) {
-                onError("麦克风不支持 16 kHz PCM16")
+                onError("Microphone does not support 16 kHz PCM16")
                 return
             }
             rec = AudioRecord(
@@ -80,7 +80,7 @@ class WakeWordEngine(
             )
             if (rec.state != AudioRecord.STATE_INITIALIZED) {
                 rec.release()
-                onError("无法初始化唤醒麦克风")
+                onError("Failed to initialize wake microphone")
                 return
             }
             record = rec
@@ -149,7 +149,7 @@ class WakeWordEngine(
             tmp.renameTo(zip)
         }
         if (!zip.isFile() || zip.length() < 10_000_000) {
-            AgentBus.log("唤醒：正在下载离线中文模型（约 42 MB）…")
+            AgentBus.log("Wake: downloading offline Chinese model (~42 MB)…")
             val client = OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)
@@ -157,8 +157,8 @@ class WakeWordEngine(
             val req = Request.Builder().url(MODEL_URL).build()
             val resp = client.newCall(req).execute()
             resp.use { r ->
-                if (!r.isSuccessful) throw IllegalStateException("模型下载失败 HTTP ${r.code}")
-                val body = r.body ?: throw IllegalStateException("模型下载失败：空响应")
+                if (!r.isSuccessful) throw IllegalStateException("Model download failed HTTP ${r.code}")
+                val body = r.body ?: throw IllegalStateException("Model download failed: empty response")
                 val total = body.contentLength()
                 var done = 0L
                 var nextLog = 25
@@ -168,13 +168,13 @@ class WakeWordEngine(
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
-                            if (!running) throw IllegalStateException("已取消")
+                            if (!running) throw IllegalStateException("Cancelled")
                             out.write(buf, 0, n)
                             done += n
                             if (total > 0) {
                                 val pct = (done * 100 / total).toInt()
                                 if (pct >= nextLog) {
-                                    AgentBus.log("唤醒：模型下载 $pct%")
+                                    AgentBus.log("Wake: model download $pct%")
                                     nextLog = ((pct / 25) + 1) * 25
                                 }
                             }
@@ -187,7 +187,7 @@ class WakeWordEngine(
                 tmp.delete()
             }
         }
-        AgentBus.log("唤醒：正在解压离线模型…")
+        AgentBus.log("Wake: extracting offline model…")
         val root = context.filesDir
         val rootPath = root.canonicalPath
         ZipInputStream(zip.inputStream().buffered()).use { zin ->
@@ -204,9 +204,9 @@ class WakeWordEngine(
                 }
             }
         }
-        if (!File(dir, "am/final.mdl").isFile()) throw IllegalStateException("模型解压后不完整")
+        if (!File(dir, "am/final.mdl").isFile()) throw IllegalStateException("Model incomplete after extraction")
         runCatching { zip.delete() }
-        AgentBus.log("唤醒：离线模型已就绪")
+        AgentBus.log("Wake: offline model ready")
         return dir
     }
 

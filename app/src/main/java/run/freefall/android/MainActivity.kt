@@ -61,12 +61,12 @@ class MainActivity : Activity(), AgentBus.Listener {
         private val OK_GREEN = Color.parseColor("#30D158")
         private val WARN = Color.parseColor("#FF9F0A")
 
-        private val TAB_TITLES = listOf("运行", "设置", "权限", "日志")
+        private val TAB_TITLES = listOf("Run", "Settings", "Permissions", "Logs")
         private val TAB_SUBS = listOf(
-            "运行 · 语音与实时操作",
-            "设置 · Brain、模型与 Key",
-            "权限 · 安全模式与系统授权",
-            "日志 · 实时输出",
+            "Run · voice and real-time actions",
+            "Settings · Brain, models and keys",
+            "Permissions · safety mode and system authorization",
+            "Logs · live output",
         )
     }
 
@@ -108,7 +108,7 @@ class MainActivity : Activity(), AgentBus.Listener {
     private val shizukuListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == REQ_SHIZUKU) {
             val ok = grantResult == PackageManager.PERMISSION_GRANTED
-            AgentBus.log(if (ok) "Shizuku 已授权" else "Shizuku 授权被拒绝")
+            AgentBus.log(if (ok) "Shizuku authorized" else "Shizuku authorization denied")
             if (ok) PrivilegedShell.init(applicationContext)
             runOnUiThread { updatePerms() }
         }
@@ -212,7 +212,7 @@ class MainActivity : Activity(), AgentBus.Listener {
         headerSub = textView(TAB_SUBS[0], 12f, MUTED)
         titles.addView(headerSub)
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        headerStatus = textView("未运行", 12f, MUTED, bold = true).apply {
+        headerStatus = textView("Not running", 12f, MUTED, bold = true).apply {
             background = rounded(Color.parseColor("#171C29"), 20f, BORDER)
             setPadding(d(12), d(6), d(12), d(6))
         }
@@ -291,9 +291,9 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun screenRun(): View = screen {
         addView(card {
-            setupHint = textView("检查权限…", 12f, MUTED).apply { setLineSpacing(0f, 1.2f) }
+            setupHint = textView("Checking permissions…", 12f, MUTED).apply { setLineSpacing(0f, 1.2f) }
             addView(setupHint)
-            val permsBtn = action("打开权限页", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
+            val permsBtn = action("Open permissions page", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
                 setOnClickListener { showTab(2) }
             }
             addView(permsBtn, LinearLayout.LayoutParams(
@@ -302,15 +302,15 @@ class MainActivity : Activity(), AgentBus.Listener {
         })
 
         addView(card {
-            addView(textView("状态", 12f, MUTED, bold = true))
-            statusText = textView("未运行", 20f, MUTED, bold = true).apply { setPadding(0, d(4), 0, d(2)) }
+            addView(textView("Status", 12f, MUTED, bold = true))
+            statusText = textView("Not running", 20f, MUTED, bold = true).apply { setPadding(0, d(4), 0, d(2)) }
             addView(statusText)
-            infoText = textView("服务未启动", 12f, MUTED).apply { setLineSpacing(0f, 1.15f) }
+            infoText = textView("Service not started", 12f, MUTED).apply { setLineSpacing(0f, 1.15f) }
             addView(infoText)
         })
 
         addView(linearRow {
-            startBtn = action("开始", ACCENT, Color.WHITE).apply {
+            startBtn = action("Start", ACCENT, Color.WHITE).apply {
                 setOnClickListener {
                     val st = AgentBus.state
                     val svc = FreefallService.instance
@@ -321,11 +321,11 @@ class MainActivity : Activity(), AgentBus.Listener {
                     }
                 }
             }
-            stopBtn = action("停止服务", Color.parseColor("#222838"), TEXT, BORDER).apply {
+            stopBtn = action("Stop service", Color.parseColor("#222838"), TEXT, BORDER).apply {
                 setOnClickListener {
                     if (AgentBus.state.running) {
                         startService(Intent(this@MainActivity, FreefallService::class.java).setAction(FreefallService.ACTION_STOP))
-                        AgentBus.log("正在停止…")
+                        AgentBus.log("Stopping…")
                     } else {
                         stopService(Intent(this@MainActivity, FreefallService::class.java))
                     }
@@ -339,8 +339,8 @@ class MainActivity : Activity(), AgentBus.Listener {
 
         addView(card {
             setPadding(d(14), d(12), d(14), d(14))
-            addView(textView("按住说话（松开后发送给 brain 转写）", 12f, MUTED, bold = true))
-            pttBtn = action("按住说话", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
+            addView(textView("Press to speak (release to send to brain for transcription)", 12f, MUTED, bold = true))
+            pttBtn = action("Press to speak", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setPadding(d(14), d(18), d(14), d(18))
                 setOnTouchListener { v, e ->
@@ -348,7 +348,7 @@ class MainActivity : Activity(), AgentBus.Listener {
                         MotionEvent.ACTION_DOWN -> {
                             v.alpha = 0.7f
                             val svc = FreefallService.instance
-                            if (svc != null && AgentBus.state.running) svc.startTalk() else AgentBus.log("请先启动代理")
+                            if (svc != null && AgentBus.state.running) svc.startTalk() else AgentBus.log("Start the agent first")
                             true
                         }
                         MotionEvent.ACTION_UP -> {
@@ -370,12 +370,12 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(pttBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = d(8)
             })
-            continuousBtn = action("连续对话：关", Color.parseColor("#1B2436"), TEXT, BORDER).apply {
+            continuousBtn = action("Continuous conversation: off", Color.parseColor("#1B2436"), TEXT, BORDER).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setOnClickListener {
                     val svc = FreefallService.instance
                     if (svc == null || !AgentBus.state.running) {
-                        AgentBus.log("请先启动代理")
+                        AgentBus.log("Start the agent first")
                         return@setOnClickListener
                     }
                     if (AgentBus.state.continuous) svc.stopContinuous() else svc.startContinuous()
@@ -384,16 +384,16 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(continuousBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = d(8)
             })
-            addView(textView("连续对话开启后不用按住：检测到你说话就开始听，停顿后自动发给 brain，回复完自动继续听；再点一次关闭。", 11f, MUTED).apply {
+            addView(textView("After enabling continuous conversation you need not press to hold: it listens when it detects speech, sends to the brain after a pause, and keeps listening after the reply; tap once more to turn off.", 11f, MUTED).apply {
                 setPadding(d(2), d(6), d(2), 0)
                 setLineSpacing(0f, 1.25f)
             })
-            wakeBtn = action("语音唤醒：关（说「小爱同学」唤醒）", Color.parseColor("#1B2436"), TEXT, BORDER).apply {
+            wakeBtn = action("Voice wake: off (say「小爱同学」to wake)  (Chinese model)", Color.parseColor("#1B2436"), TEXT, BORDER).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setOnClickListener {
                     val svc = FreefallService.instance
                     if (svc == null || !AgentBus.state.running) {
-                        AgentBus.log("请先启动代理")
+                        AgentBus.log("Start the agent first")
                         return@setOnClickListener
                     }
                     if (AgentBus.state.wake) svc.stopWakeWord() else svc.startWakeWord()
@@ -402,7 +402,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(wakeBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = d(8)
             })
-            addView(textView("语音唤醒离线运行：首次开启会下载约 42 MB 中文模型（Vosk），之后说「小爱同学」即可唤醒并进入一次连续对话；需要保持代理服务运行。", 11f, MUTED).apply {
+            addView(textView("Voice wake runs offline: first enable downloads the ~42 MB Vosk Chinese model; then say「小爱同学」to wake and enter one continuous conversation; keep the agent service running.", 11f, MUTED).apply {
                 setPadding(d(2), d(6), d(2), 0)
                 setLineSpacing(0f, 1.25f)
             })
@@ -410,7 +410,7 @@ class MainActivity : Activity(), AgentBus.Listener {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 input = EditText(this@MainActivity).apply {
-                    setHint("或输入请求，例如：明天八点半叫我起床")
+                    setHint("Or type a request, e.g. wake me at 8:30 tomorrow")
                     setHintTextColor(MUTED)
                     setTextColor(TEXT)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -418,7 +418,7 @@ class MainActivity : Activity(), AgentBus.Listener {
                     setPadding(d(12), d(10), d(12), d(10))
                     maxLines = 4
                 }
-                sendBtn = action("发送", ACCENT, Color.WHITE).apply {
+                sendBtn = action("Send", ACCENT, Color.WHITE).apply {
                     setOnClickListener { sendTyped() }
                 }
                 addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -431,12 +431,12 @@ class MainActivity : Activity(), AgentBus.Listener {
         })
 
         addView(card {
-            addView(textView("快速上手", 12f, MUTED, bold = true))
+            addView(textView("Quick start", 12f, MUTED, bold = true))
             addView(textView(
-                "1. 在「设置」配置 Brain 与模型 Key；\n" +
-                    "2. 在「权限」选择安全模式，授权麦克风、悬浮窗、无障碍，以及短信/修改系统设置（按需）；\n" +
-                    "3. 回到这里点「开始（授权录屏）」，然后按住说话、开启连续对话，或输入请求。\n" +
-                    "支持的原生命令：闹钟、计时器、短信、拨号、网址、导航、分享、音量、亮度、手电筒。",
+                "1. In \\"Settings\\" configure the Brain and model key;\n" +
+                    "2. In \\"Permissions\\" choose a safety mode, authorize microphone, floating window, accessibility, and SMS/modify system settings (as needed);\n" +
+                    "3. Come back here and tap \\"Start (grant screen recording)\\", then press to speak, enable continuous conversation, or type a request.\n" +
+                    "Supported native commands: alarm, timer, SMS, dial, URL, navigation, share, volume, brightness, flashlight.",
                 12f, MUTED,
             ).apply {
                 setPadding(0, d(6), 0, 0)
@@ -449,8 +449,8 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun screenSettings(): View = screen {
         addView(card {
-            addView(textView("Brain 地址", 12f, MUTED, bold = true))
-            addView(textView("内置 brain 运行时保持默认 ws://127.0.0.1:8765/v1/session；关闭内置 brain 后可填电脑地址 ws://电脑IP:8765/v1/session，或用 adb reverse tcp:8765 tcp:8765", 11f, MUTED).apply {
+            addView(textView("Brain address", 12f, MUTED, bold = true))
+            addView(textView("With the built-in brain running keep the default ws://127.0.0.1:8765/v1/session; after turning off the built-in brain you can enter a computer address ws://computer IP:8765/v1/session, or use adb reverse tcp:8765 tcp:8765", 11f, MUTED).apply {
                 setPadding(0, d(2), 0, d(8))
             })
             urlInput = EditText(this@MainActivity).apply {
@@ -464,18 +464,18 @@ class MainActivity : Activity(), AgentBus.Listener {
                 setPadding(d(12), d(10), d(12), d(10))
             }
             addView(urlInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(textView("启动后再修改地址或模式，需要停止并重新开始。", 11f, MUTED).apply {
+            addView(textView("Changing the address or mode after start requires stopping and restarting.", 11f, MUTED).apply {
                 setPadding(0, d(6), 0, 0)
             })
         })
 
         addView(card {
-            addView(textView("内置 brain（服务器已随 APK 打包）", 12f, MUTED, bold = true))
-            addView(textView("在本机运行原版 freefall serve（Python 3.13 + websockets/httpx/Pillow）。需要模型 API Key 和联网；地址须是本机回环。", 11f, MUTED).apply {
+            addView(textView("Built-in brain (server bundled with the APK)", 12f, MUTED, bold = true))
+            addView(textView("Run the stock freefall serve locally (Python 3.13 + websockets/httpx/Pillow). Needs a model API key and internet; the address must be loopback.", 11f, MUTED).apply {
                 setPadding(0, d(2), 0, d(6))
             })
             embeddedCheck = CheckBox(this@MainActivity).apply {
-                text = "在手机内运行 brain（无需电脑）"
+                text = "Run brain on the phone (no computer needed)"
                 setTextColor(TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 isChecked = prefs.embeddedBrain
@@ -485,11 +485,11 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(fieldLabel("Planner（provider）"))
             providerInput = field(prefs.provider, "mimo:mimo-v2.6-flash")
             addView(providerInput)
-            addView(fieldLabel("安全判定（decider）"))
+            addView(fieldLabel("Safety judgment (decider)"))
             deciderInput = field(prefs.decider, "openai:gpt-6-luna")
             addView(deciderInput)
-            addView(fieldLabel("语音转写（stt）"))
-            sttInput = field(prefs.stt, "openai:gpt-4o-mini-transcribe（填 off 关闭语音）")
+            addView(fieldLabel("Speech transcription (stt)"))
+            sttInput = field(prefs.stt, "openai:gpt-4o-mini-transcribe (fill off to disable speech)")
             addView(sttInput)
             addView(fieldLabel("OPENROUTER_API_KEY"))
             openrouterInput = field(prefs.openrouterKey, "sk-or-…", secret = true)
@@ -498,25 +498,25 @@ class MainActivity : Activity(), AgentBus.Listener {
             openaiInput = field(prefs.openaiKey, "sk-…", secret = true)
             addView(openaiInput)
             addView(fieldLabel("DEEPSEEK_API_KEY"))
-            deepseekInput = field(prefs.deepseekKey, "sk-…（配 DeepSeek：provider 填 deepseek:deepseek-flash）", secret = true)
+            deepseekInput = field(prefs.deepseekKey, "sk-… (configure DeepSeek: provider deepseek:deepseek-flash)", secret = true)
             addView(deepseekInput)
             addView(fieldLabel("MIMO_API_KEY"))
-            mimoInput = field(prefs.mimoKey, "sk-…（配 MiMo：provider 填 mimo:mimo-v2.6-flash）", secret = true)
+            mimoInput = field(prefs.mimoKey, "sk-… (configure MiMo: provider mimo:mimo-v2.6-flash)", secret = true)
             addView(mimoInput)
-            addView(textView("示例：MiMo 用 provider=mimo:mimo-v2.6-flash（全模态、支持看图；也可填 mimo:mimo-v2.6-pro），默认地址 https://api.xiaomimimo.com/v1。DeepSeek 用 provider=deepseek:deepseek-flash，decider=local（或 structured:deepseek:deepseek-flash），stt=deepseek:asr。", 11f, MUTED).apply {
+            addView(textView("Example: MiMo uses provider=mimo:mimo-v2.6-flash (multimodal, supports image input; or mimo:mimo-v2.6-pro), default address https://api.xiaomimimo.com/v1. DeepSeek uses provider=deepseek:deepseek-flash, decider=local (or structured:deepseek:deepseek-flash), stt=deepseek:asr.", 11f, MUTED).apply {
                 setPadding(0, d(6), 0, 0)
             })
-            addView(fieldLabel("其他环境变量（每行 KEY=VALUE，可选）"))
-            addView(textView("如 ANTHROPIC_API_KEY=…、GEMINI_API_KEY=…、DEEPSEEK_API_KEY=…、AI_GATEWAY_API_KEY=…；也可覆盖 FREEFALL_* 配置。", 11f, MUTED))
+            addView(fieldLabel("Other environment variables (one KEY=VALUE per line, optional)"))
+            addView(textView("E.g. ANTHROPIC_API_KEY=…、GEMINI_API_KEY=…、DEEPSEEK_API_KEY=…、AI_GATEWAY_API_KEY=…; you can also override FREEFALL_* settings.", 11f, MUTED))
             extraEnvInput = field(prefs.extraEnv, "ANTHROPIC_API_KEY=…", secret = false, multiLine = true)
             addView(extraEnvInput)
-            addView(fieldLabel("单任务最大轮数（0 = 上游默认：Drive 10 轮 / 其他 6 轮）"))
+            addView(fieldLabel("Max turns per task (0 = upstream default: Drive 10 turns / other 6 turns)"))
             maxTurnsInput = field(prefs.maxTurns.toString(), "0", secret = false).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 isSingleLine = true
             }
             addView(maxTurnsInput)
-            addView(textView("Key 使用 Android Keystore AES-GCM 加密保存（旧的明文 Key 会自动迁移）。轮数修改需重新开始服务生效。关闭内置 brain 时以上配置不生效。", 11f, MUTED).apply {
+            addView(textView("Keys are encrypted at rest with Android Keystore AES-GCM (old plaintext keys are migrated automatically). Changing turn count requires restarting the service to take effect. With the built-in brain off, the above settings do not apply.", 11f, MUTED).apply {
                 setPadding(0, d(6), 0, 0)
             })
         })
@@ -526,13 +526,13 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun screenSafety(): View = screen {
         addView(card {
-            addView(textView("安全模式", 12f, MUTED, bold = true))
+            addView(textView("Safety mode", 12f, MUTED, bold = true))
             modeGroup = RadioGroup(this@MainActivity).apply { orientation = RadioGroup.VERTICAL }
             val items = listOf(
-                Mode.DRY_RUN to "仅预览（dry-run）— 只规划，不操作",
-                Mode.BACKGROUND to "后台辅助（background）— 纯无障碍操作",
-                Mode.DRIVE to "驾驶（drive）— 允许直接点击和滑动",
-                Mode.GUIDE to "指导（guide）— 只解释和标注，绝不操作",
+                Mode.DRY_RUN to "Dry-run (preview only) — plan without acting",
+                Mode.BACKGROUND to "Background (accessibility only) — taps, text entry, scroll, open app via accessibility",
+                Mode.DRIVE to "Drive — allow direct taps and swipes",
+                Mode.GUIDE to "Guide — explain and annotate only, never act",
             )
             for ((mode, label) in items) {
                 val rb = RadioButton(this@MainActivity).apply {
@@ -557,7 +557,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             renderModeDesc(prefs.mode)
 
             consentCheck = CheckBox(this@MainActivity).apply {
-                text = "我同意 Drive 模式下由代理直接操作屏幕（可随时取消勾选）"
+                text = "I agree the agent may directly operate the screen in Drive mode (can uncheck anytime)"
                 setTextColor(TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 isChecked = prefs.driveConsent
@@ -571,7 +571,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(consentCheck)
 
             confirmCheck = CheckBox(this@MainActivity).apply {
-                text = "执行前需要我确认（关闭后高风险操作自动执行；退出/关闭快捷键仍确认，需重新开始生效）"
+                text = "Require my confirmation before executing (when off, high-risk operations run automatically; quit/shortcut still requires confirmation, takes effect after restart)"
                 setTextColor(TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 isChecked = prefs.confirmations
@@ -581,7 +581,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(confirmCheck)
 
             speakCheck = CheckBox(this@MainActivity).apply {
-                text = "语音播报（小爱同学式对话）：用系统 TTS 朗读回复、操作结果和错误"
+                text = "Voice replies (assistant-style): system TTS reads replies, operation results and errors"
                 setTextColor(TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 isChecked = prefs.speakReplies
@@ -594,7 +594,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(speakCheck)
 
             val chipCheck = CheckBox(this@MainActivity).apply {
-                text = "显示桌面悬浮胶囊（状态/按住说/停止按钮；默认关闭，不用它也能语音唤醒和音量下键×2急停）"
+                text = "Show desktop floating chip (status / press-to-speak / stop button; off by default, voice wake and volume-down×2 emergency stop work without it)"
                 setTextColor(TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 isChecked = prefs.showOverlayChip
@@ -608,27 +608,27 @@ class MainActivity : Activity(), AgentBus.Listener {
         })
 
         addView(card {
-            addView(textView("权限清单（对应 macOS 版的辅助功能 / 录屏 / 麦克风授权）", 12f, MUTED, bold = true).apply {
+            addView(textView("Permissions list (corresponds to macOS accessibility / screen recording / microphone grants)", 12f, MUTED, bold = true).apply {
                 setPadding(0, 0, 0, d(6))
             })
-            addView(permRow("mic", "麦克风", "按住说话（24 kHz PCM16）必选", "授权") {
+            addView(permRow("mic", "Microphone", "Press to speak (24 kHz PCM16) required", "Authorize") {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
             })
-            addView(permRow("overlay", "悬浮窗", "说话气泡 / 确认条 / 绘图（悬浮胶囊可选）", "授权") {
+            addView(permRow("overlay", "Floating window", "Speech bubble / confirm bar / drawing (floating chip optional)", "Authorize") {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             })
-            addView(permRow("a11y", "无障碍服务", "读取界面、截图(Android 11+)、点击输入、音量下键×2暂停；Android 13+ 侧载需先在应用信息 ⋮ 允许受限设置", "去开启") {
+            addView(permRow("a11y", "Accessibility service", "Read UI, screenshot (Android 11+), tap/input, volume-down×2 pause; Android 13+ sideload first needs the app info ⋮ to allow restricted settings", "Open settings") {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             })
-            addView(permRow("sms", "短信", "sms 原生命令：发送短信", "授权") {
+            addView(permRow("sms", "SMS", "sms native command: send SMS", "Authorize") {
                 requestPermissions(arrayOf(Manifest.permission.SEND_SMS), REQ_SMS)
             })
-            addView(permRow("writesettings", "修改系统设置", "brightness 原生命令：调节屏幕亮度", "授权") {
+            addView(permRow("writesettings", "Modify system settings", "brightness native command: adjust screen brightness", "Authorize") {
                 startActivity(
                     Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")),
                 )
             })
-            addView(permRow("notif", "通知", "前台服务通知（Android 13+ 可选）", "授权") {
+            addView(permRow("notif", "Notification", "Foreground service notification (Android 13+ optional)", "Authorize") {
                 if (Build.VERSION.SDK_INT >= 33) {
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
                 } else {
@@ -637,14 +637,14 @@ class MainActivity : Activity(), AgentBus.Listener {
             })
             addView(permRow(
                 "battery",
-                "后台保活（忽略电池优化）",
-                "允许应用后台持续运行；荣耀/华为还需在「应用启动管理」中设为手动管理并允许自启动、关联启动、后台活动",
-                "去设置",
+                "Background keep-alive (ignore battery optimization)",
+                "Allow the app to keep running in the background; Honor/Huawei also need \\"App Launch Management\\" set to manual and allow auto-start, associated launch, and background activity",
+                "Open settings",
             ) {
                 val pm = getSystemService(PowerManager::class.java)
                 if (pm?.isIgnoringBatteryOptimizations(packageName) == true) {
-                    toast("已忽略电池优化")
-                    AgentBus.log("后台保活：已忽略电池优化")
+                    toast("Battery optimization ignored")
+                    AgentBus.log("Background keep-alive: battery optimization ignored")
                     updatePerms()
                 } else {
                     val direct = Intent(
@@ -660,45 +660,45 @@ class MainActivity : Activity(), AgentBus.Listener {
             })
             addView(permRow(
                 "autostart",
-                "自启动 / 后台活动",
-                "打开系统应用启动管理（或应用信息），允许 Freehand 自启动、关联启动和后台活动",
-                "去设置",
+                "Auto-start / background activity",
+                "Open system app launch management (or app info), allow Freehand auto-start, associated launch, and background activity",
+                "Open settings",
             ) { openStartupSettings() })
             addView(permRow(
                 "tile",
-                "快捷设置磁贴",
-                "在通知栏快捷开关里一键 暂停/继续 语音唤醒或连续对话，无需打开应用",
-                "添加",
+                "Quick settings tile",
+                "One-tap pause/resume voice wake or continuous conversation from the notification shade quick settings, no need to open the app",
+                "Add",
             ) {
                 if (Build.VERSION.SDK_INT >= 33) {
                     val sbm = getSystemService(android.app.StatusBarManager::class.java)
                     val ok = runCatching {
                         sbm?.requestAddTileService(
                             ComponentName(this@MainActivity, FreehandTileService::class.java),
-                            "Freehand 语音",
+                            \"Freehand Voice\",
                             android.graphics.drawable.Icon.createWithResource(this@MainActivity, R.drawable.ic_stat),
                             mainExecutor,
                         ) {}
                         true
                     }.getOrDefault(false)
                     if (!ok) runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast("请在快捷设置中确认添加「Freehand 语音」")
+                    toast(\"Confirm adding \\"Freehand Voice\\" in quick settings\")
                 } else {
                     runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast("请手动添加「Freehand 语音」磁贴")
+                    toast(\"Manually add the \\"Freehand Voice\\" tile\")
                 }
             })
             addView(permRow(
                 "blocked",
-                "敏感应用黑名单",
-                "选中的应用禁止读屏/截图和操作：前台命中时暂停发送屏幕并拒绝命令（银行、密码类 App 建议加入）",
-                "设置",
+                "Sensitive app blocklist",
+                "Selected apps are blocked from screen reading/screenshot and operation: when they are in the foreground, pause screen capture and reject commands (banking/password apps suggested)",
+                "Settings",
             ) { showBlockedAppsDialog() })
             addView(permRow(
                 "priv",
-                "Root / Shizuku（可选）",
-                "有 Root 或运行 Shizuku 并授权时，用 shell 的 uiautomator / input 作为输入与手势兜底",
-                "检测/授权",
+                "Root / Shizuku (optional)",
+                "When Root or Shizuku is running and authorized, use shell uiautomator / input as input and gesture fallback",
+                "Detect/authorize",
             ) {
                 Thread {
                     val mode = PrivilegedShell.mode(true)
@@ -710,27 +710,27 @@ class MainActivity : Activity(), AgentBus.Listener {
                                 if (mode == PrivilegedShell.Mode.SHIZUKU) {
                                     PrivilegedShell.init(applicationContext)
                                     val ok = PrivilegedShell.waitForShizukuService(2500)
-                                    AgentBus.log("高级输入：Shizuku · UserService=${if (ok) "已连接" else "未连接"}")
+                                    AgentBus.log("Advanced input: Shizuku · UserService=${if (ok) "connected" else "not connected"}")
                                 } else {
                                     val idOut = PrivilegedShell.exec("id")?.trim()?.take(120)
-                                    AgentBus.log("高级输入：Root · exec(id)=${idOut ?: "失败"}")
+                                    AgentBus.log("Advanced input: Root · exec(id)=${idOut ?: "failed"}")
                                 }
                                 toast(st)
                             }
                             alive -> {
-                                toast("请在 Shizuku 弹窗中允许 Freehand")
+                                toast("Allow Freehand in the Shizuku popup")
                                 runCatching { Shizuku.requestPermission(REQ_SHIZUKU) }
                             }
                             else -> {
-                                toast("未检测到 Root 或 Shizuku 服务")
-                                AgentBus.log("高级输入：未检测到 Root 或 Shizuku")
+                                toast("Root or Shizuku service not detected")
+                                AgentBus.log("Advanced input: Root or Shizuku not detected")
                             }
                         }
                         updatePerms()
                     }
                 }.apply { isDaemon = true; start() }
             })
-            addView(textView("闹钟、计时器、拨号、网址、导航、分享、音量、手电筒不需要额外权限。", 11f, MUTED).apply {
+            addView(textView("Alarm, timer, dial, URL, navigation, share, volume and flashlight need no extra permission.", 11f, MUTED).apply {
                 setPadding(0, d(8), 0, 0)
             })
         })
@@ -740,8 +740,8 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun screenLog(): View = screen {
         addView(card {
-            addView(textView("日志", 12f, MUTED, bold = true).apply { setPadding(0, 0, 0, d(6)) })
-            val exportBtn = action("导出日志", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
+            addView(textView("Logs", 12f, MUTED, bold = true).apply { setPadding(0, 0, 0, d(6)) })
+            val exportBtn = action("Export logs", ACCENT_SOFT, Color.WHITE, ACCENT).apply {
                 setOnClickListener {
                     val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
@@ -760,7 +760,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             }
             addView(logText)
         })
-        if (logBuffer.isEmpty()) logBuffer.append("就绪。授权后点击「开始」，brain 运行在电脑上。\n")
+        if (logBuffer.isEmpty()) logBuffer.append("Ready. Authorize then tap \"Start\", the brain runs on your computer.\n")
         logText.text = logBuffer
     }
 
@@ -819,10 +819,10 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun renderModeDesc(mode: Mode) {
         modeDesc.text = when (mode) {
-            Mode.DRY_RUN -> "dry-run：brain 只把计划发回，本机不执行任何操作，ack 里带上 planned 列表。"
-            Mode.BACKGROUND -> "background：只通过无障碍服务操作（按节点点击、插入文字、滚动、打开应用），不注入指针手势。需要开启无障碍服务。"
-            Mode.DRIVE -> "drive：允许代理用无障碍手势真实点击、长按、滑动和输入。必须勾选下方同意，且需开启无障碍服务。"
-            Mode.GUIDE -> "guide：brain 只解释、说话和标注，任何操作类指令都会在客户端被拒绝。"
+            Mode.DRY_RUN -> "dry-run: brain sends plans back only, the device performs no actions, and the ack carries the planned list."
+            Mode.BACKGROUND -> "background: operates via the accessibility service only (tap nodes, insert text, scroll, open app), without injecting pointer gestures. Accessibility service must be enabled."
+            Mode.DRIVE -> "drive: allows the agent to use accessibility gestures for real taps, long presses, swipes and input. Requires checking the consent box below and enabling the accessibility service."
+            Mode.GUIDE -> "guide: brain only explains, speaks and annotates; any operation command is rejected on the client."
         }
     }
 
@@ -862,15 +862,15 @@ class MainActivity : Activity(), AgentBus.Listener {
         val s = permStatus[key] ?: return
         when {
             ok -> {
-                s.text = "✓ 已授权"
+                s.text = "✓ Authorized"
                 s.setTextColor(OK_GREEN)
             }
             optionalMissing -> {
-                s.text = "未开启（可选）"
+                s.text = "Not enabled (optional)"
                 s.setTextColor(MUTED)
             }
             else -> {
-                s.text = "未授权"
+                s.text = "Not authorized"
                 s.setTextColor(WARN)
             }
         }
@@ -879,19 +879,19 @@ class MainActivity : Activity(), AgentBus.Listener {
     private fun updateSetupCard() {
         if (!::setupHint.isInitialized) return
         val missing = ArrayList<String>()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) missing += "麦克风"
-        if (!(FreefallAccessibilityService.isReady() || accessibilityEnabled())) missing += "无障碍"
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) missing += "Microphone"
+        if (!(FreefallAccessibilityService.isReady() || accessibilityEnabled())) missing += "Accessibility"
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) missing += "通知"
+        ) missing += "Notification"
         val power = getSystemService(PowerManager::class.java)
-        if (power?.isIgnoringBatteryOptimizations(packageName) != true) missing += "忽略电池优化"
-        if (PrivilegedShell.mode() == PrivilegedShell.Mode.NONE) missing += "Shizuku/Root（可选）"
+        if (power?.isIgnoringBatteryOptimizations(packageName) != true) missing += "Ignore battery optimization"
+        if (PrivilegedShell.mode() == PrivilegedShell.Mode.NONE) missing += "Shizuku/Root (optional)"
         if (missing.isEmpty()) {
-            setupHint.text = "✓ 基础权限、无障碍、后台保活与高级输入已就绪"
+            setupHint.text = "✓ Basic permissions, accessibility, background keep-alive and advanced input ready"
             setupHint.setTextColor(OK_GREEN)
         } else {
-            setupHint.text = "待完成/可选 ${missing.size} 项：${missing.joinToString("、")}"
+            setupHint.text = "Pending/optional ${missing.size} items: ${missing.joinToString(", ")}"
             setupHint.setTextColor(WARN)
         }
     }
@@ -909,20 +909,20 @@ class MainActivity : Activity(), AgentBus.Listener {
             .distinctBy { it.second }
             .sortedBy { it.first.lowercase() }
         if (apps.isEmpty()) {
-            toast("没有可选择的已安装应用")
+            toast("No installed apps to choose from")
             return
         }
         val labels = apps.map { it.first }.toTypedArray()
         val checked = BooleanArray(apps.size) { apps[it].second in prefs.blockedApps }
         android.app.AlertDialog.Builder(this)
-            .setTitle("敏感应用黑名单")
+            .setTitle("Sensitive app blocklist")
             .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("保存") { _, _ ->
+            .setPositiveButton("Save") { _, _ ->
                 prefs.blockedApps = apps.mapIndexedNotNull { i, p -> if (checked[i]) p.second else null }.toSet()
-                AgentBus.log("隐私黑名单：已选 ${prefs.blockedApps.size} 个应用")
+                AgentBus.log("Privacy blocklist: selected ${prefs.blockedApps.size} apps")
                 updatePerms()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -942,7 +942,7 @@ class MainActivity : Activity(), AgentBus.Listener {
         val intent = candidates.firstOrNull { runCatching { it.resolveActivity(pm) != null }.getOrDefault(false) }
             ?: candidates.last()
         runCatching { startActivity(intent) }
-        AgentBus.log("后台保活：已打开自启动/应用管理设置")
+        AgentBus.log("Background keep-alive: opened auto-start/app management settings")
     }
 
     private fun updatePerms() {
@@ -957,16 +957,16 @@ class MainActivity : Activity(), AgentBus.Listener {
         val power = getSystemService(PowerManager::class.java)
         setPerm("battery", power?.isIgnoringBatteryOptimizations(packageName) == true, optionalMissing = true)
         permStatus["autostart"]?.let { s ->
-            s.text = "按系统设置（荣耀/华为建议手动允许）"
+            s.text = "Per system settings (Honor/Huawei recommend manual allow)"
             s.setTextColor(MUTED)
         }
         permStatus["blocked"]?.let { s ->
             val n = prefs.blockedApps.size
-            s.text = if (n == 0) "未设置" else "已屏蔽 $n 个应用"
+            s.text = if (n == 0) "Not set" else "Blocked $n apps"
             s.setTextColor(if (n == 0) MUTED else OK_GREEN)
         }
         permStatus["tile"]?.let { s ->
-            s.text = "可在通知栏快捷开关中添加"
+            s.text = "Can be added in the notification shade quick settings"
             s.setTextColor(MUTED)
         }
         updateSetupCard()
@@ -977,15 +977,15 @@ class MainActivity : Activity(), AgentBus.Listener {
                 permStatus["priv"]?.let { s ->
                     when (priv) {
                         PrivilegedShell.Mode.ROOT -> {
-                            s.text = "✓ 已启用（Root）"
+                            s.text = "✓ Enabled (Root)"
                             s.setTextColor(OK_GREEN)
                         }
                         PrivilegedShell.Mode.SHIZUKU -> {
-                            s.text = "✓ 已启用（Shizuku）"
+                            s.text = "✓ Enabled (Shizuku)"
                             s.setTextColor(OK_GREEN)
                         }
                         PrivilegedShell.Mode.NONE -> {
-                            s.text = if (alive) "Shizuku 运行中（未授权）" else "未检测到（可选）"
+                            s.text = if (alive) "Shizuku running (unauthorized)" else "Not detected (optional)"
                             s.setTextColor(MUTED)
                         }
                     }
@@ -999,9 +999,9 @@ class MainActivity : Activity(), AgentBus.Listener {
         updatePerms()
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         if (requestCode == REQ_MIC) {
-            AgentBus.log(if (granted) "已授予麦克风权限" else "麦克风权限未授予：按住说话不可用")
+            AgentBus.log(if (granted) "Microphone permission granted" else "Microphone permission not granted: press-to-speak unavailable")
         } else if (requestCode == REQ_SMS) {
-            AgentBus.log(if (granted) "已授予短信权限" else "短信权限未授予：sms 命令不可用")
+            AgentBus.log(if (granted) "SMS permission granted" else "SMS permission not granted: sms command unavailable")
         }
     }
 
@@ -1017,7 +1017,7 @@ class MainActivity : Activity(), AgentBus.Listener {
     private fun startFlow() {
         val url = urlInput.text.toString().trim()
         if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
-            toast("Brain 地址需以 ws:// 或 wss:// 开头")
+            toast("Brain address must start with ws:// or wss://")
             return
         }
         prefs.brainUrl = url
@@ -1027,25 +1027,25 @@ class MainActivity : Activity(), AgentBus.Listener {
         prefs.speakReplies = speakCheck.isChecked
         saveBrainSettings()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            toast("请先授予麦克风权限")
+            toast("Grant microphone permission first")
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
             return
         }
         if (mode == Mode.DRIVE && !consentCheck.isChecked) {
-            toast("Drive 模式需要勾选“我同意…”")
+            toast("Drive mode requires checking \"I agree…\"")
             return
         }
         if ((mode == Mode.BACKGROUND || mode == Mode.DRIVE) && !(FreefallAccessibilityService.isReady() || accessibilityEnabled())) {
-            AgentBus.log("提示：无障碍服务未开启，点击/输入/滚动类指令会被拒绝（no_target_app）")
+            AgentBus.log("Hint: accessibility service not enabled, tap/input/scroll commands will be rejected (no_target_app)")
         }
         if (mode == Mode.DRIVE && !Settings.canDrawOverlays(this)) {
-            AgentBus.log("提示：悬浮窗未授权，将不发送确认请求（风险操作会按拒绝处理），也不显示绘图")
+            AgentBus.log("Hint: floating window not authorized, confirmation requests will not be sent (risky operations treated as denied), and drawings are not shown")
         }
         val a11yCapture = FreefallAccessibilityService.isReady()
         val shizukuCapture = !a11yCapture && PrivilegedShell.mode() == PrivilegedShell.Mode.SHIZUKU &&
             PrivilegedShell.waitForShizukuService(1500)
         if (a11yCapture || shizukuCapture) {
-            AgentBus.log(if (a11yCapture) "使用无障碍截图（Android 11+），跳过录屏授权" else "使用 Shizuku UiAutomation 截图，跳过录屏授权")
+            AgentBus.log(if (a11yCapture) "Using accessibility screenshot (Android 11+), skipping screen-recording authorization" else "Using Shizuku UiAutomation screenshot, skipping screen-recording authorization")
             val i = Intent(this, FreefallService::class.java)
                 .setAction(FreefallService.ACTION_START)
                 .putExtra(FreefallService.EXTRA_URL, prefs.brainUrl)
@@ -1070,11 +1070,11 @@ class MainActivity : Activity(), AgentBus.Listener {
                         val text = File(filesDir, "freefall.log").takeIf { it.isFile }?.readText()
                             ?: logBuffer.toString()
                         contentResolver.openOutputStream(data.data!!)?.use { it.write(text.toByteArray()) }
-                            ?: error("无法打开输出流")
+                            ?: error("Cannot open output stream")
                     }.isSuccess
                     runOnUiThread {
-                        toast(if (ok) "日志已导出" else "日志导出失败")
-                        AgentBus.log(if (ok) "日志已导出" else "日志导出失败")
+                        toast(if (ok) "Log exported" else "Log export failed")
+                        AgentBus.log(if (ok) "Log exported" else "Log export failed")
                     }
                 }.apply { isDaemon = true; start() }
             }
@@ -1082,7 +1082,7 @@ class MainActivity : Activity(), AgentBus.Listener {
         }
         if (requestCode != REQ_CAPTURE) return
         if (resultCode != RESULT_OK || data == null) {
-            AgentBus.log("已取消录屏授权")
+            AgentBus.log("Screen recording authorization cancelled")
             return
         }
         val i = Intent(this, FreefallService::class.java)
@@ -1101,7 +1101,7 @@ class MainActivity : Activity(), AgentBus.Listener {
         if (t.isEmpty()) return
         val svc = FreefallService.instance
         if (svc == null || !AgentBus.state.running) {
-            toast("请先点击「开始」")
+            toast("Tap \"Start\" first")
             return
         }
         svc.sendText(t)
@@ -1111,7 +1111,7 @@ class MainActivity : Activity(), AgentBus.Listener {
     // ------------------------------------------------------------ AgentBus
 
     override fun onState(state: AgentBus.State) {
-        headerStatus.text = if (state.running) "运行中" else "未运行"
+        headerStatus.text = if (state.running) "Running" else "Not running"
         headerStatus.setTextColor(
             when {
                 !state.running -> MUTED
@@ -1122,7 +1122,7 @@ class MainActivity : Activity(), AgentBus.Listener {
         statusText.text = if (state.running) {
             state.label + (state.detail?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
         } else {
-            "未运行"
+            "Not running"
         }
         statusText.setTextColor(
             when {
@@ -1133,15 +1133,15 @@ class MainActivity : Activity(), AgentBus.Listener {
             },
         )
         val info = buildList {
-            state.session?.takeIf { it.isNotBlank() }?.let { add("会话 $it") }
+            state.session?.takeIf { it.isNotBlank() }?.let { add("Session $it") }
             state.info?.takeIf { it.isNotBlank() }?.let { add(it) }
             state.error?.takeIf { it.isNotBlank() }?.let { add("⚠ $it") }
-        }.joinToString("\n").ifEmpty { "服务未启动" }
+        }.joinToString("\n").ifEmpty { "Service not started" }
         infoText.text = info
         startBtn.text = when {
-            !state.running -> "开始"
-            state.paused -> "继续"
-            else -> "暂停"
+            !state.running -> "Start"
+            state.paused -> "Resume"
+            else -> "Pause"
         }
         startBtn.background = rounded(
             if (state.running && !state.paused) Color.parseColor("#2A3245") else ACCENT,
@@ -1154,12 +1154,12 @@ class MainActivity : Activity(), AgentBus.Listener {
         pttBtn.alpha = if (state.running) 1f else 0.55f
         continuousBtn.alpha = if (state.running) 1f else 0.55f
         continuousBtn.isEnabled = state.running
-        continuousBtn.text = if (state.continuous) "连续对话：开（直接说话，点击关闭）" else "连续对话：关（自动检测说话并发送）"
+        continuousBtn.text = if (state.continuous) "Continuous conversation: on (speak directly, tap to turn off)" else "Continuous conversation: off (auto-detect speech and send)"
         continuousBtn.setTextColor(if (state.continuous) Color.WHITE else TEXT)
         continuousBtn.background = rounded(if (state.continuous) ACCENT_SOFT else Color.parseColor("#1B2436"), 12f, if (state.continuous) ACCENT else BORDER)
         wakeBtn.alpha = if (state.running) 1f else 0.55f
         wakeBtn.isEnabled = state.running
-        wakeBtn.text = if (state.wake) "语音唤醒：开（说「小爱同学」）" else "语音唤醒：关（说「小爱同学」唤醒）"
+        wakeBtn.text = if (state.wake) "Voice wake: on (say「小爱同学」)  (Chinese model)" else "Voice wake: off (say「小爱同学」to wake)  (Chinese model)"
         wakeBtn.setTextColor(if (state.wake) Color.WHITE else TEXT)
         wakeBtn.background = rounded(if (state.wake) ACCENT_SOFT else Color.parseColor("#1B2436"), 12f, if (state.wake) ACCENT else BORDER)
         input.isEnabled = state.running

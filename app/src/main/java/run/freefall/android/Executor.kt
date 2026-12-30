@@ -189,7 +189,7 @@ class Executor(
         val sameApp = (targetPkg != null && beforePkg != null && targetPkg == beforePkg) ||
             (cur != null && cur.isNotEmpty() && (cur == want || cur.contains(want) || want.contains(cur)))
         if (sameApp) {
-            AgentBus.log("open \"${line.target}\"：应用已在前台，跳过重复启动")
+            AgentBus.log("open \"${line.target}\": app already in foreground, skipping duplicate launch")
             return okObserved(
                 cmd,
                 JSONObject().put("via", "pid-events").put("opened_app", beforeLabel).put("already_foreground", true),
