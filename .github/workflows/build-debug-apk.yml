@@ -1,0 +1,70 @@
+name: Build debug APK
+
+on:
+  push:
+    branches: ["feat/multi-step-android-agent"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The app targets Java 17, and gradle.properties points at a Temurin 21
+      # home (org.gradle.java.home=...temurin-21.jdk). Use Temurin 21 to match.
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          sdk-path: /usr/local/lib/android/sdk
+          sdk-platforms: android-34
+          build-tools: 34.0.0
+          ndk: 27.2.12479018
+          command-line-components: platform-tools
+          accept-licenses: true
+
+      - name: Write local.properties
+        run: |
+          echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Link Python 3.13 for Chaquopy
+        run: |
+          PYTHON_BIN=$(ls /opt/hostedtoolcache/Python/3.13*/x64/bin/python3.13 2>/dev/null | head -1)
+          if [ -n "$PYTHON_BIN" ]; then
+            sudo ln -sf "$PYTHON_BIN" /usr/local/bin/python3.13
+          fi
+
+      # Python syntax checks and unit tests before the Gradle build.
+      - name: Run Python syntax checks and unit tests
+        run: |
+          pip install pytest >/dev/null 2>&1
+          python3 -m py_compile app/src/main/python/freefall/*.py app/src/main/python/freefall/**/*.py tests/*.py
+          python3 -m pytest tests/ -q
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: freehand-english-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
