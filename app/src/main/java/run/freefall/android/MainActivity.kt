@@ -433,9 +433,9 @@ class MainActivity : Activity(), AgentBus.Listener {
         addView(card {
             addView(textView("Quick start", 12f, MUTED, bold = true))
             addView(textView(
-                "1. In \\"Settings\\" configure the Brain and model key;\n" +
-                    "2. In \\"Permissions\\" choose a safety mode, authorize microphone, floating window, accessibility, and SMS/modify system settings (as needed);\n" +
-                    "3. Come back here and tap \\"Start (grant screen recording)\\", then press to speak, enable continuous conversation, or type a request.\n" +
+                "1. In \"Settings\" configure the Brain and model key;\n" +
+                    "2. In \"Permissions\" choose a safety mode, authorize microphone, floating window, accessibility, and SMS/modify system settings (as needed);\n" +
+                    "3. Come back here and tap \"Start (grant screen recording)\", then press to speak, enable continuous conversation, or type a request.\n" +
                     "Supported native commands: alarm, timer, SMS, dial, URL, navigation, share, volume, brightness, flashlight.",
                 12f, MUTED,
             ).apply {
@@ -638,7 +638,7 @@ class MainActivity : Activity(), AgentBus.Listener {
             addView(permRow(
                 "battery",
                 "Background keep-alive (ignore battery optimization)",
-                "Allow the app to keep running in the background; Honor/Huawei also need \\"App Launch Management\\" set to manual and allow auto-start, associated launch, and background activity",
+                "Allow the app to keep running in the background; Honor/Huawei also need \"App Launch Management\" set to manual and allow auto-start, associated launch, and background activity",
                 "Open settings",
             ) {
                 val pm = getSystemService(PowerManager::class.java)
@@ -682,10 +682,10 @@ class MainActivity : Activity(), AgentBus.Listener {
                         true
                     }.getOrDefault(false)
                     if (!ok) runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast(\"Confirm adding \\"Freehand Voice\\" in quick settings\")
+                    toast(\"Confirm adding \"Freehand Voice\" in quick settings\")
                 } else {
                     runCatching { startActivity(Intent("android.settings.QUICK_SETTINGS_TILES")) }
-                    toast(\"Manually add the \\"Freehand Voice\\" tile\")
+                    toast(\"Manually add the \"Freehand Voice\" tile\")
                 }
             })
             addView(permRow(
