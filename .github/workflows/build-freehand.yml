@@ -21,17 +21,28 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Set up Android SDK (cmdline-tools only)
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools: latest
-
-      - name: Install Android SDK components
+      - name: Set up Android SDK (deterministic, no legacy 'tools' package)
         run: |
-          # app/build.gradle.kts pins compileSdk = 34 (targetSdk = 34, minSdk = 29).
-          # No explicit ndkVersion / buildToolsVersion, so use the defaults below.
+          # GitHub ubuntu runners ship the Android SDK at /usr/local/lib/android/sdk.
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          # Ensure a working cmdline-tools + sdkmanager are available.
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            cd "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL -o ctl.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -qo ctl.zip
+            mv cmdline-tools latest
+            rm -f ctl.zip
+          fi
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
           # Accept all licenses up front so sdkmanager installs non-interactively.
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          # app/build.gradle.kts pins compileSdk = 34 (targetSdk = 34, minSdk = 29).
+          # No explicit ndkVersion / buildToolsVersion, so use the defaults below.
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
 
       - name: Write local.properties
