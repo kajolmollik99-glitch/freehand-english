@@ -25,8 +25,8 @@ android {
         versionCode = 9
         versionName = "0.3.6"
         ndk {
-            // Real phones are arm64; x86_64 keeps emulator builds working.
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // Physical phones are arm64; x86_64 emulator support dropped for a smaller APK.
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
