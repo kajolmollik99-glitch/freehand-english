@@ -187,7 +187,7 @@ class Executor(
         val want = line.target.trim().lowercase(Locale.ROOT)
         val cur = beforeLabel?.trim()?.lowercase(Locale.ROOT)
         val sameApp = (targetPkg != null && beforePkg != null && targetPkg == beforePkg) ||
-            (cur != null && cur.isNotEmpty() && (cur == want || cur.contains(want) || want.contains(cur)))
+            ((targetPkg == null || beforePkg == null) && want.isNotEmpty() && cur == want)
         if (sameApp) {
             AgentBus.log("open \"${line.target}\": app already in foreground, skipping duplicate launch")
             return okObserved(
@@ -305,11 +305,17 @@ class Executor(
                     okObserved(cmd, JSONObject().put("via", "ax-press").put("element", readback))
                 }
                 is Line.TypeElement -> {
-                    if (mode == Mode.DRIVE) {
-                        val ok = s.focusAt(gx.toFloat(), gy.toFloat())
-                        if (!ok) s.gestureTap(gx.toFloat(), gy.toFloat(), 1, 45)
-                        Thread.sleep(140)
+                    val ok = s.focusAt(gx.toFloat(), gy.toFloat())
+                    if (!ok) {
+                        if (mode == Mode.DRIVE) {
+                            if (!s.gestureTap(gx.toFloat(), gy.toFloat(), 1, 45)) {
+                                throw FreefallAccessibilityService.AxFail("bad_command", "focus gesture was refused")
+                            }
+                        } else {
+                            throw FreefallAccessibilityService.AxFail("bad_command", "could not focus target field")
+                        }
                     }
+                    Thread.sleep(140)
                     if (!s.typeText(line.text)) {
                         throw FreefallAccessibilityService.AxFail("bad_command", "no focused text field to type into")
                     }

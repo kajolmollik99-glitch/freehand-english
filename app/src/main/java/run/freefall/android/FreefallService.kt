@@ -95,6 +95,9 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "freefall-exec").apply { isDaemon = true }
     }
+    private val axWorker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "freefall-ax").apply { isDaemon = true }
+    }
 
     private val frames = FrameMappings(512)
     private val queueLock = Any()
@@ -102,8 +105,8 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     private var draining = false
     private var generation = 0
 
-    private var client: BrainClient? = null
-    private var capture: ScreenCapture? = null
+    @Volatile private var client: BrainClient? = null
+    @Volatile private var capture: ScreenCapture? = null
     private var overlay: OverlayController? = null
     private var recorder: VoiceRecorder? = null
     private var executor: Executor? = null
@@ -135,8 +138,8 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     @Volatile private var pendingWakeListen = false
     @Volatile private var restartWakeAfterTts = false
     private var wakeLock: PowerManager.WakeLock? = null
-    private var useShizukuCapture = false
-    private var useAccessibilityCapture = false
+    @Volatile private var useShizukuCapture = false
+    @Volatile private var useAccessibilityCapture = false
     private val elementTables = ElementTables(128)
     private var elementsEnabled = false
     private var elementSerial = 0
@@ -164,8 +167,8 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     @Volatile private var ocrCache: OcrCache? = null
     @Volatile private var shizukuCaptureRunning = false
     private var shizukuCaptureThread: Thread? = null
-    private var lastFrameW = 1
-    private var lastFrameH = 1
+    @Volatile private var lastFrameW = 1
+    @Volatile private var lastFrameH = 1
     @Volatile private var paused = false
     private var resumeContinuous = false
     private var resumeWake = false
@@ -265,8 +268,8 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     private var sessionMode: Mode = Mode.DRY_RUN
     private var driveConsent = false
     private var speakReplies = false
-    private var screenW = 0
-    private var screenH = 0
+    @Volatile private var screenW = 0
+    @Volatile private var screenH = 0
     private var running = false
     private var shuttingDown = false
 
@@ -282,9 +285,14 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
     private var lastPointerY = 0.0
     private var lastStateSentAt = -10.0
     private var lastFrontmostApp: String? = null
-    private var lastFrontmostBundle: String? = null
+    @Volatile private var lastFrontmostBundle: String? = null
     private var lastFocusRole: String? = null
     private var lastFocusTitle: String? = null
+
+    private fun privacyBlocked(): Boolean {
+        val pkg = lastFrontmostBundle
+        return if (pkg == null) prefs.blockedApps.isNotEmpty() else pkg in prefs.blockedApps
+    }
 
     private val stateFlush = Runnable { sendStateNow() }
 
@@ -322,6 +330,7 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
         tts?.shutdown()
         tts = null
         worker.shutdownNow()
+        axWorker.shutdownNow()
         ocrWorker.shutdownNow()
         super.onDestroy()
     }
@@ -443,6 +452,11 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
             onError = { msg -> AgentBus.log("Microphone: $msg") },
         )
         FreefallAccessibilityService.listener = this
+        FreefallAccessibilityService.instance?.let { svc ->
+            svc.currentPackageName()?.let { pkg ->
+                onForegroundChanged(svc.currentLabel() ?: pkg, pkg, null, null)
+            }
+        }
 
         if (!useShizukuCapture && !useAccessibilityCapture) {
             val cap = ScreenCapture(this, { c.now() }, this)
@@ -498,6 +512,10 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
                 },
             )
         } else {
+            if (ep == null || (!ep.loopback && !url.startsWith("wss://", ignoreCase = true))) {
+                failAndStop("Remote brain addresses require wss://")
+                return
+            }
             if (prefs.embeddedBrain) {
                 AgentBus.log("Brain address is not loopback (127.0.0.1/localhost), skipping built-in brain, connecting $url directly")
             }
@@ -1204,27 +1222,35 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
         val c = client ?: return
         if (c.session == null || c.closed) return
         lastStateSentAt = c.now()
+        val blocked = privacyBlocked()
         c.sendClientState(
             held = emptyList(),
-            frontmostApp = lastFrontmostApp,
-            frontmostBundle = lastFrontmostBundle,
+            frontmostApp = if (blocked) null else lastFrontmostApp,
+            frontmostBundle = if (blocked) null else lastFrontmostBundle,
             pointerX = lastPointerX,
             pointerY = lastPointerY,
             consent = driveConsent,
-            axFocusRole = lastFocusRole,
-            axFocusTitle = lastFocusTitle,
+            axFocusRole = if (blocked) null else lastFocusRole,
+            axFocusTitle = if (blocked) null else lastFocusTitle,
         )
     }
 
     // ------------------------------------------------------------ accessibility listener
 
     override fun onForegroundChanged(app: String, pkg: String, focusRole: String?, focusTitle: String?) {
-        main.post {
+        val blocked = pkg in prefs.blockedApps
+        lastFrontmostBundle = pkg
+        if (blocked) {
+            lastFrontmostApp = null
+            lastFocusRole = null
+            lastFocusTitle = null
+        } else {
             lastFrontmostApp = app
-            lastFrontmostBundle = pkg
             lastFocusRole = focusRole
             lastFocusTitle = focusTitle
-            if (pkg in prefs.blockedApps) {
+        }
+        main.post {
+            if (blocked) {
                 if (blockedNoticePkg != pkg) {
                     blockedNoticePkg = pkg
                     AgentBus.log("Privacy blocklist: $app ($pkg) in foreground, pausing screen capture and rejecting commands")
@@ -1378,7 +1404,7 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
 
     override fun onAxQuery(queryId: String?, app: String?) {
         if (queryId.isNullOrEmpty()) return
-        worker.execute { answerAxQuery(queryId, app) }
+        axWorker.execute { answerAxQuery(queryId, app) }
     }
 
     override fun onError(code: String, message: String) {
@@ -1474,7 +1500,7 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
         val c = client
         val at = c?.now() ?: 0.0
         if (stopped) return CommandResult(cmd.cmdId, false, at, error = "bad_command: stopped by the user")
-        if (lastFrontmostBundle != null && lastFrontmostBundle in prefs.blockedApps) {
+        if (privacyBlocked()) {
             return CommandResult(cmd.cmdId, false, at, error = "blocked_app: this app is on the privacy blocklist")
         }
         val trimmed = cmd.line.trim()
@@ -1524,13 +1550,20 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
 
     private fun answerAxQuery(queryId: String, app: String?) {
         val c = client ?: return
+        if (privacyBlocked()) {
+            c.sendAxResult(queryId, null, emptyList(), null)
+            return
+        }
         val svc = FreefallAccessibilityService.instance
+        val cap = capture
         val fallbackCapture = useShizukuCapture || useAccessibilityCapture
-        val fw = capture?.captureW ?: if (fallbackCapture) lastFrameW else 0
-        val fh = capture?.captureH ?: if (fallbackCapture) lastFrameH else 0
+        val w = screenW
+        val h = screenH
+        val fw = cap?.captureW ?: if (fallbackCapture) lastFrameW else 0
+        val fh = cap?.captureH ?: if (fallbackCapture) lastFrameH else 0
         val elements = if (svc != null && fw > 0 && fh > 0) {
             try {
-                svc.collectElements(screenW, screenH, fw, fh)
+                svc.collectElements(w, h, fw, fh)
             } catch (_: Throwable) {
                 emptyList()
             }
@@ -1544,7 +1577,7 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
 
     override fun onFrame(jpeg: ByteArray, width: Int, height: Int, captured: Double, scale: Double) {
         if (!running || shuttingDown) return
-        if (lastFrontmostBundle != null && lastFrontmostBundle in prefs.blockedApps) return
+        if (privacyBlocked()) return
         val c = client ?: return
         if (c.session == null || c.closed) return
         lastFrameW = width
@@ -1688,7 +1721,7 @@ class FreefallService : Service(), BrainListener, ScreenCapture.Listener, Freefa
 
     private fun prepareElementTable(width: Int, height: Int, jpeg: ByteArray): PreparedTable? {
         val svc = FreefallAccessibilityService.instance ?: return null
-        if (lastFrontmostBundle != null && lastFrontmostBundle in prefs.blockedApps) return null
+        if (privacyBlocked()) return null
         var source = "AX"
         var truncated: Boolean
         var list: List<ElementEntry>

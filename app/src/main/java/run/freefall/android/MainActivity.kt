@@ -31,6 +31,7 @@ import android.widget.Toast
 import java.io.File
 import rikka.shizuku.Shizuku
 import run.freefall.android.core.Mode
+import run.freefall.android.core.parseEndpoint
 
 /**
  * Freehand (the Android port of Freefall): the app is split into four tabs — Run (status,
@@ -450,7 +451,7 @@ class MainActivity : Activity(), AgentBus.Listener {
     private fun screenSettings(): View = screen {
         addView(card {
             addView(textView("Brain address", 12f, MUTED, bold = true))
-            addView(textView("With the built-in brain running keep the default ws://127.0.0.1:8765/v1/session; after turning off the built-in brain you can enter a computer address ws://computer IP:8765/v1/session, or use adb reverse tcp:8765 tcp:8765", 11f, MUTED).apply {
+            addView(textView("With the built-in brain running keep the default ws://127.0.0.1:8765/v1/session; after turning off the built-in brain you can enter a computer address wss://computer IP:8765/v1/session, or use adb reverse tcp:8765 tcp:8765", 11f, MUTED).apply {
                 setPadding(0, d(2), 0, d(8))
             })
             urlInput = EditText(this@MainActivity).apply {
@@ -1016,8 +1017,13 @@ class MainActivity : Activity(), AgentBus.Listener {
 
     private fun startFlow() {
         val url = urlInput.text.toString().trim()
-        if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
+        val ep = parseEndpoint(url)
+        if (ep == null) {
             toast("Brain address must start with ws:// or wss://")
+            return
+        }
+        if (!ep.loopback && !url.startsWith("wss://", ignoreCase = true)) {
+            toast("Remote brain addresses require wss://")
             return
         }
         prefs.brainUrl = url

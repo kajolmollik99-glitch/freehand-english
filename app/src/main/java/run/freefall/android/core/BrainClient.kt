@@ -190,6 +190,8 @@ class BrainClient(
         closed = true
         ws?.close(1000, "bye")
         ws = null
+        http.dispatcher.executorService.shutdown()
+        http.connectionPool.evictAll()
     }
 
     fun updateDriveConsent(consent: Boolean) {

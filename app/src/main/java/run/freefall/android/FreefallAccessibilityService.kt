@@ -103,6 +103,13 @@ class FreefallAccessibilityService : AccessibilityService() {
             }
         }
         PrivilegedShell.init(applicationContext)
+        rootInActiveWindow?.packageName?.toString()
+            ?.takeIf { it != packageName && it != "com.android.systemui" }
+            ?.let { pkg ->
+                lastPkg = pkg
+                lastLabel = labelForPackage(pkg)
+                listener?.onForegroundChanged(lastLabel ?: pkg, pkg, null, null)
+            }
         listener?.onAccessibilityReadyChanged(true)
     }
 
