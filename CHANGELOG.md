@@ -2,6 +2,15 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
+## 0.3.5 — 2026-12-31
+
+Version bump: 0.3.4 → 0.3.5 (`versionCode` 7 → 8, `freefall.__version__` → 0.3.5).
+
+### Fix: composite element precondition blocked multi-step tasks
+
+- **Exact `stale_target` error code**: `Executor` emitted `stale_target: element drifted`; the Python dispatcher matches `stale_target` exactly, so the mismatch fell through to the kill switch ("command failed or denied") and stopped the task on the first element press. Restored the plain `stale_target` code and made the dispatcher tolerate `stale_target:*` suffixes.
+- **Tolerant live-bounds match**: `verifyElementAtPoint()` previously compared cached bounds against the single *smallest* node at the tap point (often a child/icon inside the cached element), producing false "drifted" rejections on unchanged screens. It now takes the best IoU across all visible nodes in the active window, and skips verification when no accessibility root is available or the package is unknown, instead of blocking legitimate presses.
+
 ## 0.3.4 — 2026-12-31
 
 Version bump: 0.3.3 → 0.3.4 (`versionCode` 6 → 7, `freefall.__version__` → 0.3.4).

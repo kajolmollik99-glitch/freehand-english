@@ -266,7 +266,7 @@ class Executor(
                 cachedLeft, cachedTop, cachedRight, cachedBottom,
                 table.packageName, 0.7
             )) {
-            return err(cmd, "stale_target: element drifted")
+            return err(cmd, "stale_target")
         }
         val readback = JSONObject()
             .put("role", entry.role)

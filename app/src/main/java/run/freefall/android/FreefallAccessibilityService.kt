@@ -798,19 +798,41 @@ class FreefallAccessibilityService : AccessibilityService() {
         expectedPkg: String?,
         iouThreshold: Double = 0.7
     ): Boolean {
-        val livePkg = foregroundPackage()
-        if (expectedPkg != null && livePkg != null && livePkg != expectedPkg) return false
-        val root = rootNode() ?: return false
-        val node = nodeAt(root, x, y) ?: return false
-        val liveRect = Rect()
-        try { node.getBoundsInScreen(liveRect) } catch (_: Throwable) { return false }
-        val inter = Rect(liveRect)
-        if (!inter.intersect(cachedLeft, cachedTop, cachedRight, cachedBottom)) return false
-        val interArea = inter.width().toLong() * inter.height().toLong()
         val cachedArea = (cachedRight - cachedLeft).toLong() * (cachedBottom - cachedTop).toLong()
-        val liveArea = liveRect.width().toLong() * liveRect.height().toLong()
-        val union = cachedArea + liveArea - interArea
-        return if (union > 0) (interArea.toDouble() / union) >= iouThreshold else false
+        if (cachedArea <= 0) return true
+        val root = rootNode() ?: return true // no tree to verify against: don't block
+        val rootPkg = try { root.packageName?.toString() } catch (_: Throwable) { null }
+        if (expectedPkg != null && rootPkg != null && rootPkg != expectedPkg) return false
+        var bestIoU = 0.0
+        var visited = 0
+        fun walk(node: AccessibilityNodeInfo) {
+            if (visited > 2500) return
+            visited++
+            if (node.isPassword) return
+            val r = Rect()
+            try { node.getBoundsInScreen(r) } catch (_: Throwable) { return }
+            if (r.width() > 0 && r.height() > 0) {
+                val visible = try { node.isVisibleToUser } catch (_: Throwable) { true }
+                if (visible) {
+                    val inter = Rect(r)
+                    if (inter.intersect(cachedLeft, cachedTop, cachedRight, cachedBottom)) {
+                        val interArea = inter.width().toLong() * inter.height().toLong()
+                        val liveArea = r.width().toLong() * r.height().toLong()
+                        val union = cachedArea + liveArea - interArea
+                        if (union > 0) {
+                            val iou = interArea.toDouble() / union
+                            if (iou > bestIoU) bestIoU = iou
+                        }
+                    }
+                }
+            }
+            for (i in 0 until node.childCount) {
+                val child = try { node.getChild(i) } catch (_: Throwable) { null } ?: continue
+                walk(child)
+            }
+        }
+        walk(root)
+        return bestIoU >= iouThreshold
     }
 
     /** Smallest visible, non-password node whose screen bounds contain (x, y). */
