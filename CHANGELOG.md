@@ -2,6 +2,21 @@
 
 All notable changes to this Android port. Dates are in UTC.
 
+## 0.3.6 — 2026-12-31
+
+Version bump: 0.3.5 → 0.3.6 (`versionCode` 8 → 9, `freefall.__version__` → 0.3.6).
+
+### Fix: inherited privacy, transport, focus, AX scheduling, and cleanup bugs
+
+- **H-1 (privacy blocklist fail-open)**: seed initial foreground package, make blocklist checks fail closed, gate `ax.query` on blocked apps, and scrub blocked-app metadata from client state.
+- **H-2 (transport)**: require `wss://` for non-loopback brain URLs and restrict cleartext traffic to loopback hosts via `network_security_config.xml`.
+- **H-3 (focus)**: focus the resolved target element before typing in all modes, not only Drive.
+- **M-1 (AX scheduling)**: run `answerAxQuery` on a dedicated `freefall-ax` worker thread so `drainQueue` cannot starve `ax.query`.
+- **M-2 (open matching)**: replace substring app-name matching in `Executor.open` with exact package/label matching.
+- **M-3 (build portability)**: remove hardcoded macOS `org.gradle.java.home` from `gradle.properties`.
+- **L-1 (cleanup)**: shut down OkHttp dispatcher and evict connection pool in `BrainClient.close()`.
+- **L-2 (routine recovery)**: pass `session.platform` into `recoverable()` for Android Drive routines.
+
 ## 0.3.5 — 2026-12-31
 
 Version bump: 0.3.4 → 0.3.5 (`versionCode` 7 → 8, `freefall.__version__` → 0.3.5).

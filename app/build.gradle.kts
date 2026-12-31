@@ -22,8 +22,8 @@ android {
         applicationId = "run.freefall.android"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.3.5"
+        versionCode = 9
+        versionName = "0.3.6"
         ndk {
             // Real phones are arm64; x86_64 keeps emulator builds working.
             abiFilters += listOf("arm64-v8a", "x86_64")
