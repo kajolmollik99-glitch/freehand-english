@@ -173,10 +173,11 @@ class FreefallAccessibilityService : AccessibilityService() {
     }
 
     /** Android 13+ IME input connection: commit Unicode text even when no editable AX node is exposed. */
-    private fun commitViaInputConnection(text: String): Boolean {
+    private fun commitViaInputConnection(text: String, clearBefore: Int = 0): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
         val conn = try { inputMethod?.currentInputConnection } catch (_: Throwable) { null } ?: return false
         return try {
+            if (clearBefore > 0) conn.deleteSurroundingText(clearBefore, 0)
             conn.commitText(text, 1, null)
             true
         } catch (_: Throwable) {
@@ -409,9 +410,12 @@ class FreefallAccessibilityService : AccessibilityService() {
      */
     fun typeText(text: String): Boolean {
         val node = waitForEditable(450)
+        val existingLen = if (node != null && !node.isPassword) {
+            runCatching { node.text?.length ?: 0 }.getOrDefault(0)
+        } else 0
         if (node != null) {
             if (writeNodeText(node, text, focused = true)) return true
-            if (commitViaInputConnection(text)) {
+            if (commitViaInputConnection(text, existingLen)) {
                 AgentBus.log("Input: accessibility write failed, falling back to InputConnection input channel")
                 return true
             }
@@ -494,8 +498,10 @@ class FreefallAccessibilityService : AccessibilityService() {
         if (!focused) {
             try { node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) } catch (_: Throwable) {}
         }
-        val existing = if (node.isPassword) "" else runCatching { node.text?.toString().orEmpty() }.getOrDefault("")
-        val target = existing + text
+        // A `type` line specifies the full text of the field. Some WebViews and
+        // custom editors put their hint in node.text; appending would produce
+        // "SearchTenet 4k hdr" instead of the requested query.
+        val target = text
         if (setNodeText(node, target)) return true
         try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Throwable) {}
         try { node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) } catch (_: Throwable) {}
@@ -514,9 +520,9 @@ class FreefallAccessibilityService : AccessibilityService() {
     }
 
     /** Fallback: click the on-screen keyboard's keys through accessibility
-     * (only ASCII/digits; the Honor keyboard exposes each key's label). */
+     * (only ASCII/digits/space; ROM keyboards expose each key's label). */
     private fun typeViaImeKeys(text: String): Boolean {
-        if (text.isEmpty() || text.any { it.code !in 33..126 }) return false
+        if (text.isEmpty() || text.any { it.code !in 32..126 }) return false
         val wins = try { windows } catch (_: Throwable) { emptyList() }
         val ime = wins.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return false
         val root = try { ime.root } catch (_: Throwable) { null } ?: return false
@@ -538,6 +544,7 @@ class FreefallAccessibilityService : AccessibilityService() {
                     val first = l.firstOrNull()
                     // "a/A", "1" style labels (not "abc" word keys with full desc)
                     if (l.length == 1) keys.putIfAbsent(first.toString().lowercase(), n)
+                    if (l.equals("space", ignoreCase = true) || l == " ") keys.putIfAbsent(" ", n)
                 }
             }
             for (i in 0 until n.childCount) {
@@ -545,6 +552,12 @@ class FreefallAccessibilityService : AccessibilityService() {
                 queue.add(child)
             }
         }
+        // Verify every character has a key before clicking any: partial typing
+        // followed by another fallback would duplicate/garble the field.
+        if (text.any { ch ->
+                val s = ch.toString()
+                keys[s] == null && keys[s.lowercase()] == null && keys[s.uppercase()] == null
+            }) return false
         var typed = 0
         for (ch in text) {
             val s = ch.toString()

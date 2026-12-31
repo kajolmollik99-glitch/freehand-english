@@ -337,7 +337,7 @@ class Executor(
 
     private fun background(cmd: WireCommand, line: Line, m: Mapping, svc: FreefallAccessibilityService): CommandResult {
         return when (line) {
-            is Line.Move -> ok(cmd, "noop")
+            is Line.Move -> err(cmd, "bad_command: mouse move is not available on Android")
             is Line.Click -> {
                 val (x, y) = point(line.x, line.y, m)
                 svc.activateAt(x, y, line.count)
@@ -373,7 +373,7 @@ class Executor(
 
     private fun drive(cmd: WireCommand, line: Line, m: Mapping, svc: FreefallAccessibilityService): CommandResult {
         return when (line) {
-            is Line.Move -> ok(cmd, "noop")
+            is Line.Move -> err(cmd, "bad_command: mouse move is not available on Android")
             is Line.Click -> {
                 val (x, y) = point(line.x, line.y, m)
                 if (line.button == Button.LEFT) {
@@ -436,30 +436,18 @@ class Executor(
 
     // ------------------------------------------------------------ helpers
 
-    /**
-     * Type into the focused/visible editable field. When the screen has no
-     * editable field, Android has no launcher search to type into, so a text
-     * that names an app (the Linux planner's `press win`, `type "settings"`,
-     * `press return`) opens that app instead, like typing into the launcher search.
-     */
+    /** Type into the focused/visible editable field, or report a real failure.
+     * Never silently reinterpret typed text as `open "App name"`: that made a
+     * failed search query launch an unrelated app while reporting ok. */
     private fun typeText(cmd: WireCommand, svc: FreefallAccessibilityService, text: String, noFieldCode: String): CommandResult {
         if (svc.typeText(text)) return ok(cmd, "ax-insert")
-        val label = try {
-            svc.openTarget(text.trim())
-        } catch (_: FreefallAccessibilityService.BadOpen) {
-            null
-        } catch (_: FreefallAccessibilityService.AxFail) {
-            null
-        }
-        if (label != null) return okObserved(cmd, JSONObject().put("via", "pid-events").put("opened_app", label))
         throw FreefallAccessibilityService.AxFail(noFieldCode, "no focused text field to type into")
     }
 
     /** Single key presses Android can do through Accessibility: IME actions, text edits, global actions. */
     private fun pressKey(svc: FreefallAccessibilityService, key: String): String = when (key) {
-        // Enter with no focused text field is a harmless no-op on Android; the
-        // Linux planner writes it after typing an app name into "search".
-        "return", "enter" -> if (svc.imeEnter()) "ax-press" else "noop"
+        "return", "enter" -> if (svc.imeEnter()) "ax-press" else
+            throw FreefallAccessibilityService.AxFail("bad_command", "no focused text field to submit")
         "backspace", "delete", "del" -> if (svc.deleteLastChar()) "ax-insert" else throw FreefallAccessibilityService.AxFail("bad_command", "no focused editable field to delete from")
         "space" -> if (svc.typeText(" ")) "ax-insert" else throw FreefallAccessibilityService.AxFail("bad_command", "no focused text field to type into")
         else -> if (svc.globalAction(key)) "ax-press" else throw FreefallAccessibilityService.AxFail("bad_command", "key \"$key\" is not available on Android")
